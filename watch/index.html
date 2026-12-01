@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>どこで観られる？ — actorsbookmag</title>
+<meta name="description" content="自主・独立映画、アートハウス作品の配信先ガイド。">
+<link rel="stylesheet" href="/news/style.css">
+<style>
+.pr{margin:40px 0 0; padding:12px 16px; border:1px solid var(--line); font-size:12px; color:var(--muted)}
+.pr strong{color:var(--fg); margin-right:8px}
+.page-head{padding:48px 0 8px}
+.page-head h1{margin:0; font-size:clamp(34px,5vw,64px); font-weight:900; letter-spacing:-.03em; line-height:1}
+.page-head p{margin:14px 0 0; color:var(--muted); font-size:14px}
+.guide{display:grid; grid-template-columns:repeat(2,1fr); gap:40px 36px; padding:40px 0 120px}
+@media(max-width:900px){ .guide{grid-template-columns:1fr} }
+.gcard{display:grid; grid-template-columns:140px 1fr; gap:20px; border-top:1px solid var(--line); padding-top:24px}
+@media(max-width:560px){ .gcard{grid-template-columns:96px 1fr} }
+.gcard .poster{width:100%; aspect-ratio:2/3; object-fit:cover; background:#141414}
+.gcard h2{margin:8px 0 0; font-size:22px; font-weight:800; letter-spacing:-.02em; line-height:1.2}
+.gcard .en{color:var(--muted); font-size:12px; margin-top:4px}
+.gcard .note{margin:12px 0 0; font-size:14px; line-height:1.7}
+.svc{list-style:none; margin:16px 0 0; padding:0; display:flex; flex-direction:column; gap:8px}
+.svc a{display:flex; justify-content:space-between; align-items:center; gap:12px;
+  padding:10px 14px; border:1px solid var(--line); font-size:13px; font-weight:700; transition:border-color .15s}
+.svc a:hover{border-color:var(--red)}
+.svc .type{font-size:11px; letter-spacing:.12em; color:var(--muted); font-weight:700}
+.svc .chk{display:block; font-size:10px; color:var(--muted); font-weight:400; margin-top:2px}
+.svc .stale{color:var(--red)}
+.svc .none{font-size:13px; color:var(--muted)}
+.credit{font-size:11px; color:var(--muted); padding-bottom:40px}
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap"><div class="inner">
+  <a class="brand" href="/news/">ACTORSBOOK<span class="dot">.</span></a>
+  <nav>
+    <a href="/news/">Index</a>
+    <a href="/watch/">Watch</a>
+    <a href="/news/archive.html">Archive</a>
+  </nav>
+</div></div></header>
+
+<main class="wrap">
+  <p class="pr"><strong>PR</strong>当ページには広告（アフィリエイトリンク）が含まれます。リンク経由で登録・購入があった場合、運営者に報酬が支払われることがあります。</p>
+  <section class="page-head">
+    <div class="meta"><span class="cat">Where to watch</span></div>
+    <h1>どこで観られる？</h1>
+    <p>配信状況は変わることがあります。最新の情報は各サービスの公式ページでご確認ください。</p>
+  </section>
+  <section class="guide" id="guide"><p class="empty">読み込み中…</p></section>
+  <p class="credit">各作品の配信状況は、記載の確認日時点で運営者が各サービスの公式ページで確認したものです。</p>
+</main>
+
+<footer class="site"><div class="wrap">ACTORSBOOK — 日本の自主・独立映画シーン</div></footer>
+
+<script>
+(function(){
+  const STALE_DAYS = 30;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function safeUrl(u){return /^https:\/\//.test(u||'') ? u : '';}
+  function fmt(d){const x=new Date(d); if(isNaN(x))return ''; return `${x.getFullYear()}.${String(x.getMonth()+1).padStart(2,'0')}.${String(x.getDate()).padStart(2,'0')}`;}
+  function isStale(d){const x=new Date(d); return isNaN(x) || (Date.now()-x.getTime()) > STALE_DAYS*864e5;}
+
+  Promise.all([
+    fetch('/data/guide.json').then(r=>r.json()),
+    fetch('/data/affiliates.json').then(r=>r.ok?r.json():{}).catch(()=>({}))
+  ]).then(([guide, aff])=>{
+    const el = document.getElementById('guide');
+    const items = (Array.isArray(guide)?guide:[]).filter(g=>g.status==='published');
+    if(!items.length){ el.innerHTML='<p class="empty">ガイドは準備中です。</p>'; return; }
+    el.innerHTML = items.map(g=>{
+      const svcs = (g.services||[]).map(s=>{
+        const affUrl = safeUrl(s.affiliate_url) || safeUrl((aff[s.name]||{}).affiliate_url);
+        const href = affUrl || safeUrl(s.url);
+        if(!href) return '';
+        const rel = affUrl ? 'sponsored noopener' : 'noopener';
+        const stale = isStale(s.checked_at);
+        return `<li><a href="${esc(href)}" target="_blank" rel="${rel}">
+          <span>${esc(s.name)}<span class="chk ${stale?'stale':''}">${stale?'要再確認・':''}確認日 ${esc(fmt(s.checked_at))}</span></span>
+          <span class="type">${esc(s.type||'')}</span></a></li>`;
+      }).join('');
+      const meta = [g.director, g.year].filter(Boolean).map(esc).join(' / ');
+      return `<article class="gcard">
+        ${safeUrl(g.thumbnail)?`<img class="poster" src="${esc(g.thumbnail)}" alt="" loading="lazy">`:'<span class="poster"></span>'}
+        <div>
+          <div class="meta"><span>${meta}</span></div>
+          <h2>${esc(g.title)}</h2>
+          ${g.title_en?`<div class="en">${esc(g.title_en)}</div>`:''}
+          ${g.note?`<p class="note">${esc(g.note)}</p>`:''}
+          <ul class="svc">${svcs || '<li class="none">現在、確認できた配信はありません。</li>'}</ul>
+        </div>
+      </article>`;
+    }).join('');
+  }).catch(()=>{ document.getElementById('guide').innerHTML='<p class="empty">読み込みに失敗しました。</p>'; });
+})();
+</script>
+</body>
+</html>

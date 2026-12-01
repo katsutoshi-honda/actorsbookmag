@@ -1,0 +1,10 @@
+{
+  "_readme": "ASPで発行したサービス単位のアフィリエイトリンクを affiliate_url に貼る。空欄なら公式ページへの通常リンクになる。作品ごとのリンクは guide.json 側の services[].affiliate_url が優先。",
+  "U-NEXT": { "affiliate_url": "" },
+  "Netflix": { "affiliate_url": "" },
+  "Amazon Prime Video": { "affiliate_url": "" },
+  "Hulu": { "affiliate_url": "" },
+  "Lemino": { "affiliate_url": "" },
+  "DMM TV": { "affiliate_url": "" },
+  "MUBI": { "affiliate_url": "" }
+}
