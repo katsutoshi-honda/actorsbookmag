@@ -168,9 +168,10 @@ def generate_comment(film: dict, client: anthropic.Anthropic) -> str:
     prompt = f"""日本のシネフィル向けに、以下の映画がなぜ今注目すべきかを2〜3文で日本語で書いてください。
 
 要件:
-- 映画祭での受賞歴・上映歴に触れる（情報がある場合）
-- 監督の作家性・これまでの作品との関連に言及する
-- 文化的・社会的背景や今日的な意義を示す
+- 下の「作品情報」に書かれている事実だけを根拠にする
+- 作品情報にない事実（受賞歴・上映歴・監督の経歴・他作品名・製作国など）は絶対に書かない。推測で補わない
+- 映画祭での受賞歴・上映歴は、作品情報に明記されている場合のみ触れる
+- 情報が足りず根拠のある紹介が書けない場合は「SKIP」とだけ出力する
 - 「この映画は〜」「〜という作品」などの平凡な書き出しを避ける
 - コメントのみを出力（前置き・説明・見出し不要）
 
@@ -183,7 +184,15 @@ def generate_comment(film: dict, client: anthropic.Anthropic) -> str:
         max_tokens=300,
         messages=[{"role": "user", "content": prompt}],
     )
-    return resp.content[0].text.strip()
+    text = resp.content[0].text.strip()
+    if text.upper().startswith("SKIP"):
+        return ""
+    return text
+
+
+def has_enough_info(film: dict) -> bool:
+    """紹介文の根拠になる情報があるか。タイトルだけの作品には生成しない（捏造防止）"""
+    return bool(film.get("synopsis")) and bool(film.get("director") or film.get("year"))
 
 
 def fetch_mubi_films() -> list[dict]:
@@ -416,8 +425,9 @@ def main() -> None:
     for film in fresh:
         prev = existing_by_id.get(film["id"])
         if prev:
-            if prev.get("comment") and not film.get("comment"):
+            if prev.get("comment") and not film.get("comment") and prev.get("comment_grounded"):
                 film["comment"] = prev["comment"]
+                film["comment_grounded"] = True
             for field in ("director", "country", "country_flag", "year", "synopsis"):
                 if not film.get(field) and prev.get(field):
                     film[field] = prev[field]
@@ -434,12 +444,13 @@ def main() -> None:
         print(f"Score range: {fresh[0]['score']} (top) → {fresh[-1]['score']} (bottom)")
 
     if claude_client:
-        needs_comment = [f for f in fresh if not f.get("comment")]
+        needs_comment = [f for f in fresh if not f.get("comment") and has_enough_info(f)]
         already_done = len(fresh) - len(needs_comment)
         print(f"\nComment generation: {len(needs_comment)} new / {already_done} already done")
         for i, film in enumerate(needs_comment, 1):
             try:
                 film["comment"] = generate_comment(film, claude_client)
+                film["comment_grounded"] = bool(film["comment"])
                 print(f"  [{i}/{len(needs_comment)}] {film['title']}")
             except Exception as e:
                 print(f"  [{i}/{len(needs_comment)}] {film['title']}: {e}", file=sys.stderr)
