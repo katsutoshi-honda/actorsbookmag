@@ -234,6 +234,28 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .badge-filmarks { background: var(--filmarks-color); color: #fff; }
 .badge-unext    { background: var(--unext-color); color: #000; }
 
+.film-share {
+  display: flex;
+  gap: 1px;
+  padding: 0 16px 16px;
+}
+.film-share button {
+  flex: 1;
+  background: none;
+  border: 1px solid var(--border2);
+  color: var(--border2);
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  padding: 7px 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.film-share button:hover {
+  color: var(--fg);
+  border-color: var(--fg);
+}
+
 .film-info {
   padding: 16px 16px 20px;
   flex: 1;
@@ -441,6 +463,20 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
     'MUBI':   { template: '' },
   };
 
+  // SNS共有用テキスト。事実（監督・年・配信先）だけで組み立て、
+  // 自動生成コメントは引用しない（出典のない評価を本人名義で流さないため）。
+  function buildShareText(film) {
+    const bits = [film.title];
+    if (film.director) bits.push(film.director);
+    if (film.year) bits.push(String(film.year));
+    return bits.join(' / ') + '｜' + (film.source || '') + 'で配信中';
+  }
+
+  function permalinkFor(film) {
+    const base = location.origin + location.pathname;
+    return film.id ? base + '#' + encodeURIComponent(film.id) : base;
+  }
+
   function affiliateFor(film) {
     const conf = AFFILIATE[film.source];
     if (!conf || !conf.template) {
@@ -520,7 +556,30 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
             ${film.comment ? `<p class="film-comment">${escHtml(film.comment)}</p>` : ''}
             <div class="film-link">VIEW ON ${escHtml(source)}</div>
           </div>
-        </a>`;
+        </a>
+        <div class="film-share">
+          <button type="button" data-share="x">SHARE ON X</button>
+          <button type="button" data-share="copy">COPY</button>
+        </div>`;
+
+      const shareText = buildShareText(film);
+      card.querySelector('[data-share="x"]').addEventListener('click', () => {
+        window.open(
+          'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText)
+            + '&url=' + encodeURIComponent(permalinkFor(film)),
+          '_blank', 'noopener'
+        );
+      });
+      card.querySelector('[data-share="copy"]').addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        try {
+          await navigator.clipboard.writeText(shareText + ' ' + permalinkFor(film));
+          btn.textContent = 'COPIED';
+        } catch (e) {
+          btn.textContent = 'FAILED';
+        }
+        setTimeout(() => { btn.textContent = 'COPY'; }, 1600);
+      });
 
       grid.appendChild(card);
     });
