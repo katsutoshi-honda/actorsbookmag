@@ -47,7 +47,14 @@ MUBI_HEADERS = {
 }
 
 # U-NEXT: HTML scraping
-UNEXT_URL = "https://video.unext.jp/browse/feature/JFETMAN0006"
+# 旧: /browse/feature/JFETMAN0006 は全ジャンルの新着で、舞台中継・バラエティ・
+# TVドラマが大半を占めていたためシネフィル向けには使えない。映画ジャンル配下の
+# フィードに限定する。
+UNEXT_FEEDS = [
+    ("洋画 新規入荷", "https://video.unext.jp/browse/genre/MNU0013135/MNU0013162"),
+    ("洋画 クラシック", "https://video.unext.jp/browse/genre/MNU0013135/MNU0013178"),
+]
+UNEXT_URL = UNEXT_FEEDS[0][1]
 UNEXT_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
@@ -129,17 +136,24 @@ NON_CINEMA_PATTERNS = [
     r"^舞台[「『]", r"ミュージカル", r"朗読劇", r"公演", r"ライブ|LIVE TOUR|ライヴ",
     r"コンサート", r"ツアー\s*20\d{2}", r"総選挙", r"芸人", r"お笑い",
     r"バラエティ", r"密着ドキュメント?番組", r"第\d+話", r"シーズン\s*\d+",
-    r"SEASON\s*\d+", r"\bS\d+\b", r"アニメ\s*第", r"TVシリーズ",
+    r"SEASON\s*\d+", r"\d+(st|nd|rd|th)\s*Season", r"\bS\d+\b",
+    r"アニメ\s*第", r"TVシリーズ", r"異世界", r"転生",
     r"特番", r"スペシャルドラマ", r"ドラマ\s*[「『]",
 ]
 _NON_CINEMA_RE = re.compile("|".join(NON_CINEMA_PATTERNS), re.IGNORECASE)
+
+
+# 作品ではなくブランド/チャンネルの枠がカードとして混ざることがある
+NON_WORK_TITLES = {"Universal+", "U-NEXT", "NHKオンデマンド", "SPOTV NOW"}
 
 
 def is_cinema(film: dict) -> bool:
     """映画として扱えるかどうか。落とす理由がはっきりしているものだけ落とす。"""
     if film.get("source") == "MUBI":
         return True
-    title = film.get("title") or ""
+    title = (film.get("title") or "").strip()
+    if not title or title in NON_WORK_TITLES:
+        return False
     if _NON_CINEMA_RE.search(title):
         return False
     return True
@@ -387,18 +401,28 @@ UNEXT_EXTRACT_JS = r"""
 
 
 def fetch_unext_films() -> list[dict]:
-    """U-NEXTの新着をDOMから取得。
+    """U-NEXTの映画ジャンルの各フィードをDOMから取得。
 
     旧実装は wait_until="networkidle" で必ず30秒タイムアウトし、
     毎朝0件のまま success 扱いで終わっていた。待ち方を変えて解消。
     """
-    raw = _browser_collect(
-        UNEXT_URL,
-        UNEXT_EXTRACT_JS,
-        wait_selector="a[href*='/title/']",
-        scrolls=12,
-        label="U-NEXT",
-    )
+    raw: list[dict] = []
+    seen_sid: set[str] = set()
+    for feed_name, feed_url in UNEXT_FEEDS:
+        got = _browser_collect(
+            feed_url,
+            UNEXT_EXTRACT_JS,
+            wait_selector="a[href*='/title/']",
+            scrolls=12,
+            label=f"U-NEXT/{feed_name}",
+        )
+        for item in got:
+            sid = item.get("sid")
+            if sid and sid not in seen_sid:
+                seen_sid.add(sid)
+                item["feed"] = feed_name
+                raw.append(item)
+        time.sleep(1)
 
     films = []
     now = _now()
