@@ -29,11 +29,17 @@ import requests
 from bs4 import BeautifulSoup
 
 OUTPUT_PATH = Path("data/films.json")
-MAX_FILMS_PER_SOURCE = 5
+# ソースごとの最大掲載数。MUBIは一覧が200件超あるので絞って使う。
+MAX_FILMS_PER_SOURCE = 24
 CLAUDE_MODEL = "claude-haiku-4-5-20251001"
 
 # MUBI: __NEXT_DATA__ scraping
 MUBI_URL = "https://mubi.com/en/jp/showing"
+COMMON_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+)
+
 MUBI_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
@@ -114,6 +120,31 @@ def get_country_flag(country: str) -> str:
     return ""
 
 
+# ---------------------------------------------------------------------------
+# シネフィル向けフィルタ
+# U-NEXTの新着フィードは舞台中継・バラエティ・TVシリーズが大半を占めるため、
+# 映画以外の形式をタイトルで落とす。MUBI側は元から映画のみなので素通りする。
+# ---------------------------------------------------------------------------
+NON_CINEMA_PATTERNS = [
+    r"^舞台[「『]", r"ミュージカル", r"朗読劇", r"公演", r"ライブ|LIVE TOUR|ライヴ",
+    r"コンサート", r"ツアー\s*20\d{2}", r"総選挙", r"芸人", r"お笑い",
+    r"バラエティ", r"密着ドキュメント?番組", r"第\d+話", r"シーズン\s*\d+",
+    r"SEASON\s*\d+", r"\bS\d+\b", r"アニメ\s*第", r"TVシリーズ",
+    r"特番", r"スペシャルドラマ", r"ドラマ\s*[「『]",
+]
+_NON_CINEMA_RE = re.compile("|".join(NON_CINEMA_PATTERNS), re.IGNORECASE)
+
+
+def is_cinema(film: dict) -> bool:
+    """映画として扱えるかどうか。落とす理由がはっきりしているものだけ落とす。"""
+    if film.get("source") == "MUBI":
+        return True
+    title = film.get("title") or ""
+    if _NON_CINEMA_RE.search(title):
+        return False
+    return True
+
+
 def score_film(film: dict) -> float:
     score = 0.0
     country = (film.get("country") or "").lower()
@@ -165,15 +196,22 @@ def generate_comment(film: dict, client: anthropic.Anthropic) -> str:
         lines.append(f"作品概要: {film['synopsis']}")
     film_info = "\n".join(lines)
 
-    prompt = f"""日本のシネフィル向けに、以下の映画がなぜ今注目すべきかを2〜3文で日本語で書いてください。
+    prompt = f"""あなたは日本のシネフィル向け映画メディアの編集者です。
+以下の作品について、いま観るべき理由を2〜3文の日本語で書いてください。
 
-要件:
-- 映画祭での受賞歴・上映歴に触れる（情報がある場合）
-- 監督の作家性・これまでの作品との関連に言及する
-- 文化的・社会的背景や今日的な意義を示す
-- 「この映画は〜」「〜という作品」などの平凡な書き出しを避ける
-- コメントのみを出力（前置き・説明・見出し不要）
+絶対的な制約（破ると掲載できません）:
+- 下の「作品情報」に書かれていない事実を書かない。
+- 映画祭の受賞歴・出品歴は、作品情報に明記されている場合だけ書く。推測で「カンヌ受賞」等と書かない。
+- あらすじが与えられていない場合、物語の内容に踏み込まない。
+- 監督の過去作に触れるのは、その監督の作品を確実に知っている場合だけ。曖昧なら触れない。
+- 事実で埋められない場合は、無理に埋めずに短く終える。書くことがなければ NO_COMMENT とだけ出力する。
 
+文体:
+- 「この映画は〜」「〜という作品」などの平凡な書き出しを避ける。
+- 宣伝文句ではなく、批評の言葉で書く。
+- コメント本文のみを出力する（前置き・見出し不要）。
+
+作品情報:
 {film_info}
 
 コメント:"""
@@ -183,183 +221,201 @@ def generate_comment(film: dict, client: anthropic.Anthropic) -> str:
         max_tokens=300,
         messages=[{"role": "user", "content": prompt}],
     )
-    return resp.content[0].text.strip()
+    text = resp.content[0].text.strip()
+    if "NO_COMMENT" in text:
+        return ""
+    return text
 
 
-def fetch_mubi_films() -> list[dict]:
-    """MUBIの上映中映画を__NEXT_DATAからスクレイピング"""
-    print(f"  [MUBI] Fetching {MUBI_URL}")
-    try:
-        resp = requests.get(MUBI_URL, headers=MUBI_HEADERS, timeout=20)
-        resp.raise_for_status()
-    except requests.RequestException as e:
-        print(f"  [MUBI] Error: {e}", file=sys.stderr)
-        return []
+def _browser_collect(url: str, extractor_js: str, wait_selector: str,
+                     scrolls: int = 8, label: str = "") -> list[dict]:
+    """共通: Playwrightでページを開き、遅延ロードをスクロールで出し切ってからJSで抽出する。
 
-    soup = BeautifulSoup(resp.text, "html.parser")
-    script = soup.find("script", id="__NEXT_DATA__")
-    if not script:
-        print("  [MUBI] __NEXT_DATA__ not found", file=sys.stderr)
-        return []
-
-    try:
-        data = json.loads(script.string)
-    except json.JSONDecodeError as e:
-        print(f"  [MUBI] JSON parse error: {e}", file=sys.stderr)
-        return []
-
-    films_raw = []
-    try:
-        props = data.get("props", {}).get("pageProps", {})
-        for key in ("currentShowings", "showingFilms", "films", "filmList", "items"):
-            candidate = props.get(key)
-            if candidate and isinstance(candidate, list):
-                films_raw = candidate
-                break
-        if not films_raw:
-            for key, val in props.items():
-                if isinstance(val, dict):
-                    for k2, v2 in val.items():
-                        if isinstance(v2, list) and len(v2) > 0 and isinstance(v2[0], dict):
-                            if any(fk in v2[0] for fk in ("film", "title", "name")):
-                                films_raw = v2
-                                break
-    except Exception as e:
-        print(f"  [MUBI] Structure parse error: {e}", file=sys.stderr)
-
-    films = []
-    now = _now()
-    for item in films_raw:
-        film_data = item.get("film", item)
-        title = (film_data.get("title") or film_data.get("name") or "").strip()
-        if not title:
-            continue
-
-        film_id = str(film_data.get("id") or film_data.get("slug") or title)
-        slug = film_data.get("slug") or re.sub(r"[^\w-]", "-", title.lower())
-        year = film_data.get("year") or film_data.get("release_year")
-        director = ""
-        directors = film_data.get("directors") or film_data.get("director") or []
-        if isinstance(directors, list) and directors:
-            d = directors[0]
-            director = (d.get("name") or d.get("full_name") or "") if isinstance(d, dict) else str(d)
-        elif isinstance(directors, str):
-            director = directors
-
-        country = film_data.get("country") or ""
-        synopsis = (film_data.get("excerpt") or film_data.get("synopsis") or "").strip()
-        thumbnail = ""
-        # Try string fields first
-        for img_field in ("still_url", "image_url", "poster_url", "backdrop_url"):
-            val = film_data.get(img_field)
-            if isinstance(val, str) and val.startswith("http"):
-                thumbnail = val
-                break
-        # Then try dict fields
-        if not thumbnail:
-            for img_field in ("still", "poster", "image", "backdrop", "cover"):
-                obj = film_data.get(img_field) or {}
-                if isinstance(obj, dict):
-                    thumbnail = (obj.get("url") or obj.get("retina") or
-                                 obj.get("standard") or obj.get("medium") or
-                                 obj.get("small") or "")
-                    if thumbnail:
-                        break
-                elif isinstance(obj, str) and obj.startswith("http"):
-                    thumbnail = obj
-                    break
-
-        expires_at = item.get("available_until") or item.get("expires_at") or ""
-
-        films.append({
-            "id": f"mubi_{film_id}",
-            "title": title,
-            "year": year,
-            "director": director,
-            "country": country,
-            "country_flag": get_country_flag(country),
-            "synopsis": synopsis,
-            "thumbnail": thumbnail,
-            "url": f"https://mubi.com/en/jp/films/{slug}",
-            "source": "MUBI",
-            "expires_at": expires_at,
-            "fetched_at": now,
-        })
-
-    for f in films:
-        if not f.get("expires_at"):
-            try:
-                fetched = datetime.fromisoformat(f["fetched_at"].replace("Z", "+00:00"))
-                f["expires_at"] = (fetched + timedelta(days=30)).isoformat()
-            except Exception:
-                pass
-
-    print(f"  [MUBI] {len(films)} films found")
-    return films[:MAX_FILMS_PER_SOURCE]
-
-
-def fetch_unext_films() -> list[dict]:
-    """U-NEXTの新着映画をPlaywrightでJSレンダリング後スクレイピング"""
+    networkidleは解析系の常時通信で発火しないサイトが多いため使わない。
+    domcontentloaded → 目印セレクタ待ち → スクロール、の順で待つ。
+    """
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        print("  [U-NEXT] playwright not installed — skipping", file=sys.stderr)
+        print(f"  [{label}] playwright not installed — skipping", file=sys.stderr)
         return []
 
-    print(f"  [U-NEXT] Fetching {UNEXT_URL} (headless browser)")
-    html = ""
+    print(f"  [{label}] Fetching {url} (headless browser)")
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_page(user_agent=UNEXT_HEADERS["User-Agent"])
-            page.goto(UNEXT_URL, wait_until="networkidle", timeout=30000)
-            # 少し待つ
-            page.wait_for_timeout(3000)
-            html = page.content()
+            page = browser.new_page(
+                user_agent=COMMON_UA,
+                viewport={"width": 1440, "height": 1000},
+                locale="ja-JP",
+            )
+            page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            try:
+                page.wait_for_selector(wait_selector, timeout=30000)
+            except Exception:
+                print(f"  [{label}] wait_for_selector miss: {wait_selector}", file=sys.stderr)
+            for _ in range(scrolls):
+                page.mouse.wheel(0, 2000)
+                page.wait_for_timeout(700)
+            page.wait_for_timeout(1500)
+            items = page.evaluate(extractor_js)
             browser.close()
     except Exception as e:
-        print(f"  [U-NEXT] Playwright error: {e}", file=sys.stderr)
+        print(f"  [{label}] Playwright error: {e}", file=sys.stderr)
         return []
 
-    soup = BeautifulSoup(html, "html.parser")
+    if not isinstance(items, list):
+        return []
+    print(f"  [{label}] {len(items)} raw entries")
+    return items
+
+
+MUBI_EXTRACT_JS = r"""
+() => {
+  const out = [];
+  const seen = new Set();
+  for (const a of document.querySelectorAll("a[href*='/films/']")) {
+    const href = a.getAttribute('href') || '';
+    const m = href.match(/\/films\/([^\/?#]+)/);
+    if (!m) continue;
+    const slug = m[1];
+    if (seen.has(slug)) continue;
+    // カード本体を祖先から探す（emotionのクラス名はハッシュで不安定なので構造で辿る）
+    let card = a;
+    for (let i = 0; i < 6 && card.parentElement; i++) {
+      card = card.parentElement;
+      if (card.querySelector('[data-testid="director-and-year"]')) break;
+    }
+    const meta = card.querySelector('[data-testid="director-and-year"]');
+    if (!meta) continue;
+    const img = card.querySelector('h3 img') || card.querySelector('img');
+    const title = img && img.alt ? img.alt.trim() : '';
+    if (!title) continue;
+    const spans = [...meta.querySelectorAll('span')].map(s => s.textContent.trim());
+    const yearSpan = spans.find(s => /^(19|20)\d{2}$/.test(s)) || '';
+    const director = spans.length ? spans[0] : '';
+    const country = spans.length > 2 ? spans[1] : '';
+    seen.add(slug);
+    out.push({
+      slug,
+      title,
+      director,
+      country,
+      year: yearSpan ? parseInt(yearSpan, 10) : null,
+      thumbnail: img ? (img.getAttribute('src') || '') : '',
+      path: href,
+    });
+  }
+  return out;
+}
+"""
+
+
+def fetch_mubi_films() -> list[dict]:
+    """MUBI『上映中』をDOMから取得。
+
+    2026年末の時点で __NEXT_DATA__ の pageProps には marqueeFilm しか載らなくなり、
+    一覧はクライアント側で描画される。よってDOM経由に変更した。
+    """
+    raw = _browser_collect(
+        MUBI_URL,
+        MUBI_EXTRACT_JS,
+        wait_selector="a[href*='/films/']",
+        scrolls=10,
+        label="MUBI",
+    )
+
     films = []
-    seen = set()
     now = _now()
-
-    for link in soup.select("a[href*='/title/']"):
-        href = link.get("href", "")
-        m = re.search(r"/title/(SID\d+)", href)
-        if not m:
-            continue
-        sid = m.group(1)
-        if sid in seen:
-            continue
-        seen.add(sid)
-
-        title_el = link.select_one("h3") or link.select_one("[class*='title']")
-        if title_el:
-            title = title_el.get_text(strip=True)
-        else:
-            title = link.get_text(strip=True).split("\n")[0].strip()
-
-        title = re.sub(r"^New\s*", "", title, flags=re.IGNORECASE).strip()
+    for item in raw:
+        title = (item.get("title") or "").strip()
         if not title:
             continue
+        slug = item.get("slug") or ""
+        path = item.get("path") or f"/en/jp/films/{slug}"
+        country = (item.get("country") or "").strip()
+        films.append({
+            "id": f"mubi_{slug}",
+            "title": title,
+            "year": item.get("year"),
+            "director": (item.get("director") or "").strip(),
+            "country": country,
+            "country_flag": get_country_flag(country),
+            "synopsis": "",
+            "thumbnail": item.get("thumbnail") or "",
+            "url": f"https://mubi.com{path}" if path.startswith("/") else path,
+            "source": "MUBI",
+            "expires_at": "",
+            "fetched_at": now,
+        })
 
-        img = link.select_one("img")
-        thumbnail = ""
-        if img:
-            thumbnail = img.get("src") or img.get("data-src") or ""
-        # //metac.nxtv.jp 形式のURLをhttpsに
+    print(f"  [MUBI] {len(films)} films after parse")
+    return films
+
+
+UNEXT_EXTRACT_JS = r"""
+() => {
+  const out = [];
+  const seen = new Set();
+  for (const a of document.querySelectorAll("a[href*='/title/']")) {
+    const href = a.getAttribute('href') || '';
+    const m = href.match(/\/title\/(SID\d+)/);
+    if (!m) continue;
+    const sid = m[1];
+    if (seen.has(sid)) continue;
+    const img = a.querySelector('img');
+    // innerTextは "New" / 価格 / "字・吹" が混ざるので、画像のaltを第一候補にする
+    let title = img && img.alt ? img.alt.trim() : '';
+    if (!title) {
+      const h = a.querySelector('h3, h2, [class*="title"]');
+      title = h ? h.textContent.trim() : '';
+    }
+    if (!title) continue;
+    const txt = a.innerText || '';
+    seen.add(sid);
+    out.push({
+      sid,
+      title,
+      thumbnail: img ? (img.getAttribute('src') || img.getAttribute('data-src') || '') : '',
+      paid: /円/.test(txt),
+      blurb: txt.split('\n').filter(l => l.length > 20)[0] || '',
+    });
+  }
+  return out;
+}
+"""
+
+
+def fetch_unext_films() -> list[dict]:
+    """U-NEXTの新着をDOMから取得。
+
+    旧実装は wait_until="networkidle" で必ず30秒タイムアウトし、
+    毎朝0件のまま success 扱いで終わっていた。待ち方を変えて解消。
+    """
+    raw = _browser_collect(
+        UNEXT_URL,
+        UNEXT_EXTRACT_JS,
+        wait_selector="a[href*='/title/']",
+        scrolls=12,
+        label="U-NEXT",
+    )
+
+    films = []
+    now = _now()
+    try:
+        fetched = datetime.fromisoformat(now.replace("Z", "+00:00"))
+        expires_at = (fetched + timedelta(days=30)).isoformat()
+    except Exception:
+        expires_at = ""
+
+    for item in raw:
+        title = re.sub(r"^New\s*", "", item.get("title") or "", flags=re.IGNORECASE).strip()
+        if not title:
+            continue
+        sid = item.get("sid")
+        thumbnail = item.get("thumbnail") or ""
         if thumbnail.startswith("//"):
             thumbnail = "https:" + thumbnail
-
-        try:
-            fetched = datetime.fromisoformat(now.replace("Z", "+00:00"))
-            expires_at = (fetched + timedelta(days=30)).isoformat()
-        except Exception:
-            expires_at = ""
-
         films.append({
             "id": f"unext_{sid}",
             "title": title,
@@ -367,16 +423,17 @@ def fetch_unext_films() -> list[dict]:
             "director": "",
             "country": "",
             "country_flag": "",
-            "synopsis": "",
+            "synopsis": item.get("blurb") or "",
             "thumbnail": thumbnail,
             "url": f"https://video.unext.jp/title/{sid}",
             "source": "U-NEXT",
+            "paid": bool(item.get("paid")),
             "expires_at": expires_at,
             "fetched_at": now,
         })
 
-    print(f"  [U-NEXT] {len(films)} films found")
-    return films[:MAX_FILMS_PER_SOURCE]
+    print(f"  [U-NEXT] {len(films)} films after parse")
+    return films
 
 
 def _now() -> str:
@@ -413,6 +470,12 @@ def main() -> None:
 
     fresh = mubi + unext
 
+    # 映画以外（舞台中継・バラエティ・TVシリーズ）をここで落とす
+    before = len(fresh)
+    fresh = [f for f in fresh if is_cinema(f)]
+    if before != len(fresh):
+        print(f"Filtered out {before - len(fresh)} non-cinema entries")
+
     for film in fresh:
         prev = existing_by_id.get(film["id"])
         if prev:
@@ -433,8 +496,23 @@ def main() -> None:
     if fresh:
         print(f"Score range: {fresh[0]['score']} (top) → {fresh[-1]['score']} (bottom)")
 
+    # ソースごとに上位 MAX_FILMS_PER_SOURCE 件へ。スコア順は維持する。
+    capped: list[dict] = []
+    per_source: dict[str, int] = {}
+    for f in fresh:
+        src = f.get("source") or "?"
+        if per_source.get(src, 0) >= MAX_FILMS_PER_SOURCE:
+            continue
+        per_source[src] = per_source.get(src, 0) + 1
+        capped.append(f)
+    fresh = capped
+
     if claude_client:
-        needs_comment = [f for f in fresh if not f.get("comment")]
+        # 監督もあらすじも無い作品は、書けば憶測になるのでコメントを付けない
+        needs_comment = [
+            f for f in fresh
+            if not f.get("comment") and (f.get("director") or f.get("synopsis"))
+        ]
         already_done = len(fresh) - len(needs_comment)
         print(f"\nComment generation: {len(needs_comment)} new / {already_done} already done")
         for i, film in enumerate(needs_comment, 1):

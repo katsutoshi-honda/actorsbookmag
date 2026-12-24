@@ -204,6 +204,32 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
   padding: 3px 8px;
   font-weight: 700;
 }
+.film-pr-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-family: 'Space Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 1.5px;
+  padding: 3px 7px;
+  font-weight: 700;
+  background: rgba(0,0,0,.72);
+  color: #eaeaea;
+  border: 1px solid rgba(234,234,234,.35);
+}
+
+.affiliate-notice {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  line-height: 1.7;
+  letter-spacing: .4px;
+  color: var(--border2);
+  border-top: 1px solid var(--border2);
+  border-bottom: 1px solid var(--border2);
+  padding: 10px 14px;
+  margin: 0 0 1px;
+}
+
 .badge-mubi     { background: var(--mubi-color); color: #000; }
 .badge-filmarks { background: var(--filmarks-color); color: #fff; }
 .badge-unext    { background: var(--unext-color); color: #000; }
@@ -376,6 +402,11 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
   <span class="filter-count" id="visible-count"></span>
 </div>
 
+<!-- AFFILIATE DISCLOSURE (アフィリエイトリンクが有効なときだけ表示) -->
+<p id="affiliate-notice" class="affiliate-notice" hidden>
+  PR — 本ページには広告（アフィリエイトリンク）が含まれます。配信先への遷移により当サイトが報酬を得る場合がありますが、掲載作品の選定・コメントは報酬の有無と無関係です。
+</p>
+
 <!-- FILM GRID -->
 <main id="film-grid" class="film-grid"></main>
 
@@ -401,9 +432,40 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
   let allFilms = [];
   let currentFilter = 'all';
 
+  // ── Affiliate ───────────────────────────────────────────────────────────────
+  // ASPの提携審査が通ったら template に発行されたリンクを入れるだけで切り替わる。
+  // {url} の位置に遷移先（作品ページ）が入る。空のままなら通常リンクのまま。
+  // 例: 'https://px.a8.net/svt/ejp?a8mat=XXXXXXXX&a8ejpredirect={url}'
+  const AFFILIATE = {
+    'U-NEXT': { template: '' },
+    'MUBI':   { template: '' },
+  };
+
+  function affiliateFor(film) {
+    const conf = AFFILIATE[film.source];
+    if (!conf || !conf.template) {
+      return { href: film.url, sponsored: false };
+    }
+    return {
+      href: conf.template.replace('{url}', encodeURIComponent(film.url)),
+      sponsored: true,
+    };
+  }
+
+  // アフィリエイトリンクが1本でも有効なら、景品表示法（ステマ規制）対応の
+  // 広告表記を出す。有効でないうちは出さない。
+  function affiliateActive() {
+    return Object.values(AFFILIATE).some(c => c && c.template);
+  }
+
   // ── Render ──────────────────────────────────────────────────────────────────
   function renderFilms(films) {
     grid.innerHTML = '';
+
+    const notice = document.getElementById('affiliate-notice');
+    if (notice) {
+      notice.hidden = !affiliateActive();
+    }
 
     if (films.length === 0) {
       grid.innerHTML = `
@@ -437,11 +499,17 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
         film.duration ? `<span class="film-meta-item">${film.duration}<small>min</small></span>` : '',
       ].filter(Boolean).join('');
 
+      const link = affiliateFor(film);
+      const relAttr = link.sponsored
+        ? 'noopener noreferrer sponsored'
+        : 'noopener noreferrer';
+
       card.innerHTML = `
-        <a href="${escHtml(film.url)}" target="_blank" rel="noopener noreferrer">
+        <a href="${escHtml(link.href)}" target="_blank" rel="${relAttr}">
           <div class="film-thumb">
             ${thumbHtml}
             <span class="film-source-badge ${badgeClass}">${escHtml(source)}</span>
+            ${link.sponsored ? '<span class="film-pr-badge">PR</span>' : ''}
           </div>
           <div class="film-info">
             <div class="film-title">${escHtml(film.title)}</div>
