@@ -9,6 +9,7 @@
 window.__boom=function(m){
   var txt=String(m).slice(0,200);
   if(window.__ok){ var c=document.getElementById('pose');      // running: a chip, not a blank screen
+    window.__errChip=txt;
     if(c){c.textContent=txt;c.style.display='block';} console.error(m); return; }
   var el=document.getElementById('msg');
   if(el){el.classList.remove('hide');el.dataset.err='1';
@@ -173,13 +174,13 @@ const ALAR_R=98,  ALAR_L=327;    // outer base of the nose wing (NOT 129/358 = n
 const EYE_R_OUT=33, EYE_L_OUT=263;
 const IRIS_R=[468,469,470,471,472], IRIS_L=[473,474,475,476,477];
 const NOSE_TIP=1, BROW_TOP=10, CHIN=152;
-const IRIS_MM=11.7;
-const PITCH={base:0,n:0};              // horizontal visible iris diameter, near-constant in adults
+const IRIS_MM=11.7;   // horizontal visible iris diameter, near-constant in adults
 
 let W=0,H=0,sm=null;             // sm = smoothed landmarks
-const ALPHA=0.4, ALPHA_Z=0.13;
+const ALPHA=0.4, ALPHA_Z=0.22;
 
-function fit(){const vw=V.videoWidth,vh=V.videoHeight; if(!vw)return;
+function fit(){const vw=V.videoWidth,vh=V.videoHeight;
+  if(!vw||!vh||!window.innerWidth||!window.innerHeight) return;   // never write W=H=0
   const r=Math.min(window.innerWidth/vw, window.innerHeight/vh);
   W=C.width=Math.round(vw*r); H=C.height=Math.round(vh*r);}
 let rsT=0; addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(fit,150);});
@@ -225,9 +226,10 @@ function frame(lm){
 
 function irisGeom(lm,ids,F){
   const pts=ids.map(i=>P(lm,i)), c=pts[0], ring=pts.slice(1);
-  // two diagonals, measured in 2D: a 3D length can only grow under z noise, which
-  // would bias every millimetre reading downward.
-  const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  // two diagonals, measured on the face plane: a raw 3D length can only grow under
+  // z noise, and a screen-2D length shrinks when the head turns. Projecting onto axes
+  // built from distant landmarks avoids both.
+  const d2=(a,b)=>Math.hypot(F.s(a)-F.s(b), F.h(a)-F.h(b));
   const d=Math.max(d2(ring[0],ring[2]), d2(ring[1],ring[3]));
   let outer=ring[0]; for(const q of ring) if(Math.abs(F.s(q))>Math.abs(F.s(outer))) outer=q;
   return {center:c, diameter:d, outer};
@@ -259,7 +261,7 @@ function fitApex(pts,F){
   const det=M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])
            -M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])
            +M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);
-  if(!isFinite(det)||Math.abs(det)<1e-9) return null;
+  if(!isFinite(det)||Math.abs(det)<1e-9) return null;   // only reachable if the points collapse
   const d3=(c0,c1,c2)=>{const A=[[c0[0],M[0][1],M[0][2]],[c1[0],M[1][1],M[1][2]],[c2[0],M[2][1],M[2][2]]];
     return A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])
           +A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);};
@@ -275,10 +277,15 @@ function fitApex(pts,F){
   const c=detc/det;
   if(!(a<0)) return null;                       // not an arch at all
   const sv=-b/(2*a);
-  if(!isFinite(sv)||sv<lo||sv>hi) return null;  // vertex outside the brow: no usable arch
+  // keep the vertex clear of the end points: right at the edge it flickers in and out
+  const inset=(hi-lo)*0.15;
+  if(!isFinite(sv)||sv<lo+inset||sv>hi-inset) return null;  // no usable arch
   const hv=a*sv*sv+b*sv+c;
-  const ends=Math.max(a*lo*lo+b*lo+c, a*hi*hi+b*hi+c);
-  return {s:sv, h:hv, rise:hv-ends};
+  // sagitta: height above the chord joining the end points. Unlike "vertex minus the
+  // higher end", this does not shrink just because the brow slopes upward.
+  const hl=a*lo*lo+b*lo+c, hh2=a*hi*hi+b*hi+c;
+  const chord=hl+(hh2-hl)*(sv-lo)/((hi-lo)||1);
+  return {s:sv, h:hv, rise:hv-chord};
 }
 
 /* ---------------- main geometry ---------------- */
@@ -309,24 +316,19 @@ function analyse(lm){
     // highest of them: on a flat brow the argmax jumps between points and the reading
     // swings by centimetres.
     let V=fitApex(sd.up,F);
-    if(V && V.rise*mmPerPx < 0.8) V=null;   // a brow this flat has no arch worth naming
+    if(V && V.rise*mmPerPx < 1.2) V=null;   // a brow this flat has no arch worth naming
     sd.apexS=V?V.s:null; sd.apexH=V?V.h:null;
     const sArch = V ? sAtHeight(sd.alar,sd.peakDir,V.h,F) : null;
     sd.apexOff = (V&&sArch!==null) ? (V.s-sArch)*sd.sign : null;  // + = arch sits outside its guide
   }
 
-  const up3=sub(P(lm,BROW_TOP),P(lm,CHIN)), rt3=sub(P(lm,EYE_L_OUT),P(lm,EYE_R_OUT));
+  // Yaw is exact and needs no calibration. Pitch deliberately has no guard: the
+  // face-plane geometry is already exact under pitch, and any pitch measure here
+  // would be an uncalibrated per-face offset that a moving baseline simply absorbs.
+  const rt3=sub(P(lm,EYE_L_OUT),P(lm,EYE_R_OUT));
   const yaw=Math.asin(clamp(rt3.z/len(rt3),-1,1))*DEG;
-  const pitchRaw=Math.asin(clamp(up3.z/len(up3),-1,1))*DEG;
-  // The forehead-to-chin axis is already tilted out of the image plane by an amount
-  // that depends on the face, so pitch is only meaningful against this person's own
-  // neutral. Learn it slowly, and only while they are facing the camera.
-  if(Math.abs(yaw)<8){ PITCH.n++;
-    PITCH.base += (PITCH.n<=1 ? (pitchRaw-PITCH.base) : 0.01*(pitchRaw-PITCH.base)); }
-  const pitch = pitchRaw - PITCH.base;
-  const calibrated = PITCH.n>50;
   const small=irisPx < H*0.045;          // below this the readout is noise
-  return {F,sides,mmPerPx,irisPx,topH,yaw,pitch,calibrated,small};
+  return {F,sides,mmPerPx,irisPx,topH,yaw,small};
 }
 
 function drawGuides(A){
@@ -380,8 +382,9 @@ function readout(A){
   let w='';
   if(A.small) w=t('far');
   else if(Math.abs(A.yaw)>25) w=t('turn');
-  else if(A.calibrated && Math.abs(A.pitch)>28) w=t('tilt');
-  POSE.textContent=w; POSE.style.display=w?'block':'none';
+  if(!window.__errChip){                       // never paint over a reported failure
+    const show = S.freeze ? '' : w;            // a frozen pose says nothing about the live one
+    POSE.textContent=show; POSE.style.display=show?'block':'none'; }
   const trust=!w, op=trust?1:0.35;
   if(op!==lastOp){SYM.style.opacity=op;lastOp=op;}
   return trust;}
@@ -395,8 +398,10 @@ function render(raw){
   if(lm && lm.length>=478){
     let A=null;
     try{ A=analyse(lm); }
-    catch(e){ if(!window.__ae){window.__ae=1;console.error('analyse',e);} }
-    if(A){
+    catch(e){ window.__ae=(window.__ae||0)+1;
+      if(window.__ae===1) console.error('analyse',e);
+      if(window.__ae===60) window.__boom('analyse: '+(e.message||e)); }
+    if(A){ window.__ae=0;
       const trust=readout(A);
       X.globalAlpha = trust?1:0.35;
       if(S.guide) drawGuides(A);
