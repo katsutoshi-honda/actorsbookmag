@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BROW GUIDE</title>
+<style>
+  :root{
+    --bg:#0d0d0f; --fg:#f2f0eb; --dim:#8a8780;
+    --accent:#ff5b3a; --ok:#4ec9a0; --warn:#ffc24d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  video{display:none}
+  canvas{max-width:100%;max-height:100%;display:block}
+  #hud{position:fixed;top:0;left:0;right:0;padding:14px 16px;
+    background:linear-gradient(to bottom,rgba(13,13,15,.85),rgba(13,13,15,0));
+    display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+  #title{font-size:11px;letter-spacing:.18em;color:var(--dim);font-weight:600}
+  #sym{font-size:11px;line-height:1.7;text-align:right;font-variant-numeric:tabular-nums}
+  #sym b{font-weight:600;font-size:13px}
+  #panel{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,rgba(13,13,15,.92),rgba(13,13,15,0))}
+  .row{display:flex;gap:8px;margin-bottom:8px}
+  button{flex:1;padding:13px 6px;border:1px solid #37342f;border-radius:11px;
+    background:#1a1a1d;color:var(--fg);font-size:13px;font-weight:600;font-family:inherit}
+  button.on{background:var(--accent);border-color:var(--accent);color:#0d0d0f}
+  button:active{opacity:.6}
+  #freeze{background:#252529}
+  #freeze.on{background:var(--ok);border-color:var(--ok);color:#0d0d0f}
+  #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    padding:32px;text-align:center;font-size:14px;line-height:2;color:var(--dim)}
+  #msg a{color:var(--accent)}
+  #msg.hide{display:none}
+  .legend{font-size:10px;color:var(--dim);letter-spacing:.04em;text-align:center;line-height:1.8}
+  .sw{display:inline-block;width:8px;height:2px;vertical-align:middle;margin:0 4px 2px 0}
+  #lang{position:fixed;top:10px;left:50%;transform:translateX(-50%);
+    background:#1a1a1d;color:var(--dim);border:1px solid #37342f;border-radius:8px;
+    font-size:10px;font-family:inherit;padding:4px 6px;letter-spacing:.05em}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <video id="v" playsinline autoplay muted></video>
+  <canvas id="c"></canvas>
+</div>
+
+<div id="hud">
+  <div id="title">BROW GUIDE</div>
+  <select id="lang" style="pointer-events:auto"></select>
+  <div id="sym"></div>
+</div>
+
+<div id="msg">カメラを許可してください<br><span style="font-size:12px">（許可が出ない場合はこのページを<br>ブラウザの別タブで直接開いてください）</span></div>
+
+<div id="panel" style="display:none">
+  <div class="row">
+    <button id="bGuide" class="on">ガイド</button>
+    <button id="bBrow" class="on">眉ライン</button>
+    <button id="bOver" class="on">はみ出し</button>
+  </div>
+  <div class="row">
+    <button id="freeze">ガイドを固定</button>
+    <button id="bFlip">左右反転</button>
+  </div>
+  <div class="legend">
+    <span class="sw" style="background:#ff5b3a"></span>黄金比ガイド
+    <span class="sw" style="background:#4ec9a0"></span>今の眉
+    <span class="sw" style="background:#ffc24d"></span>ガイド外
+  </div>
+</div>
+
+<script type="module">
+const V = document.getElementById('v');
+const C = document.getElementById('c');
+const X = C.getContext('2d');
+const MSG = document.getElementById('msg');
+const PANEL = document.getElementById('panel');
+const SYM = document.getElementById('sym');
+
+const S = { guide:true, brow:true, over:true, freeze:false, flip:true, frozen:null };
+
+// ---------- i18n ----------
+const T = {
+ ja:{guide:'ガイド',brow:'眉ライン',over:'はみ出し',freeze:'ガイドを固定',frozen:'ガイド固定中',flip:'左右反転',
+     lg:'黄金比ガイド',lb:'今の眉',lo:'ガイド外',gap:'高さ差',unit:'mm目安',
+     head:'眉頭',peak:'眉山',tail:'眉尻',
+     perm:'カメラを許可してください',hint:'許可が出ない場合はこのページを<br>ブラウザの別タブで直接開いてください',
+     fail:'起動できませんでした',fhint:'このページをブラウザの別タブで直接開くと<br>カメラが使えることがあります'},
+ en:{guide:'Guides',brow:'Brow line',over:'Outliers',freeze:'Freeze guides',frozen:'Guides frozen',flip:'Mirror',
+     lg:'Golden-ratio guides',lb:'Your brows',lo:'Outside guides',gap:'Height gap',unit:'approx. mm',
+     head:'Inner',peak:'Arch',tail:'Tail',
+     perm:'Please allow camera access',hint:'If the prompt never appears,<br>open this page in a browser tab directly',
+     fail:'Could not start',fhint:'Opening this page directly in a browser tab<br>often fixes camera access'},
+ ko:{guide:'가이드',brow:'눈썹 라인',over:'벗어남',freeze:'가이드 고정',frozen:'가이드 고정 중',flip:'좌우 반전',
+     lg:'황금비 가이드',lb:'현재 눈썹',lo:'가이드 밖',gap:'높이 차',unit:'mm 기준',
+     head:'앞머리',peak:'산',tail:'꼬리',
+     perm:'카메라를 허용해 주세요',hint:'허용 창이 뜨지 않으면<br>브라우저 탭에서 직접 열어 주세요',
+     fail:'실행할 수 없습니다',fhint:'브라우저 탭에서 직접 열면<br>카메라가 작동할 수 있습니다'},
+ zh:{guide:'参考线',brow:'眉形线',over:'超出部分',freeze:'固定参考线',frozen:'参考线已固定',flip:'左右镜像',
+     lg:'黄金比例参考线',lb:'当前眉形',lo:'参考线外',gap:'高度差',unit:'约 mm',
+     head:'眉头',peak:'眉峰',tail:'眉尾',
+     perm:'请允许使用摄像头',hint:'如果没有弹出授权，<br>请在浏览器标签页中直接打开本页',
+     fail:'无法启动',fhint:'在浏览器标签页中直接打开<br>通常可以解决摄像头问题'},
+ es:{guide:'Guías',brow:'Línea de ceja',over:'Fuera de guía',freeze:'Fijar guías',frozen:'Guías fijadas',flip:'Espejo',
+     lg:'Guías de proporción áurea',lb:'Tus cejas',lo:'Fuera de las guías',gap:'Diferencia de altura',unit:'mm aprox.',
+     head:'Inicio',peak:'Arco',tail:'Cola',
+     perm:'Permite el acceso a la cámara',hint:'Si no aparece el permiso,<br>abre esta página en una pestaña del navegador',
+     fail:'No se pudo iniciar',fhint:'Abrir esta página directamente en el navegador<br>suele resolver el acceso a la cámara'},
+ pt:{guide:'Guias',brow:'Linha da sobrancelha',over:'Fora da guia',freeze:'Fixar guias',frozen:'Guias fixadas',flip:'Espelhar',
+     lg:'Guias de proporção áurea',lb:'Suas sobrancelhas',lo:'Fora das guias',gap:'Diferença de altura',unit:'mm aprox.',
+     head:'Início',peak:'Arco',tail:'Cauda',
+     perm:'Permita o acesso à câmera',hint:'Se o pedido não aparecer,<br>abra esta página em uma aba do navegador',
+     fail:'Não foi possível iniciar',fhint:'Abrir esta página direto no navegador<br>costuma resolver o acesso à câmera'},
+ id:{guide:'Panduan',brow:'Garis alis',over:'Di luar garis',freeze:'Kunci panduan',frozen:'Panduan terkunci',flip:'Cermin',
+     lg:'Panduan rasio emas',lb:'Alis kamu',lo:'Di luar panduan',gap:'Selisih tinggi',unit:'perkiraan mm',
+     head:'Pangkal',peak:'Puncak',tail:'Ujung',
+     perm:'Izinkan akses kamera',hint:'Jika izin tidak muncul,<br>buka halaman ini langsung di tab browser',
+     fail:'Gagal memulai',fhint:'Membuka halaman ini langsung di browser<br>biasanya mengatasi masalah kamera'}
+};
+const LNAME={ja:'日本語',en:'English',ko:'한국어',zh:'中文',es:'Español',pt:'Português',id:'Indonesia'};
+function detect(){
+  const l=(navigator.languages&&navigator.languages[0]||navigator.language||'en').toLowerCase();
+  if(l.startsWith('ja'))return'ja'; if(l.startsWith('ko'))return'ko';
+  if(l.startsWith('zh'))return'zh'; if(l.startsWith('es'))return'es';
+  if(l.startsWith('pt'))return'pt'; if(l.startsWith('id')||l.startsWith('in'))return'id';
+  return'en';
+}
+let L = localStorage.getItem('browlang') || detect();
+if(!T[L]) L='en';
+const t = k => T[L][k];
+function applyLang(){
+  const d=T[L];
+  document.getElementById('bGuide').textContent=d.guide;
+  document.getElementById('bBrow').textContent=d.brow;
+  document.getElementById('bOver').textContent=d.over;
+  document.getElementById('bFlip').textContent=d.flip;
+  const fz=document.getElementById('freeze');
+  fz.textContent = fz.classList.contains('on') ? d.frozen : d.freeze;
+  document.querySelector('.legend').innerHTML =
+    `<span class="sw" style="background:#ff5b3a"></span>${d.lg}`+
+    `<span class="sw" style="background:#4ec9a0"></span>${d.lb}`+
+    `<span class="sw" style="background:#ffc24d"></span>${d.lo}`;
+  if(!document.getElementById('msg').classList.contains('hide'))
+    document.getElementById('msg').innerHTML=`${d.perm}<br><span style="font-size:12px">${d.hint}</span>`;
+  document.documentElement.lang=L;
+}
+const SEL=document.getElementById('lang');
+SEL.innerHTML=Object.keys(T).map(k=>`<option value="${k}"${k===L?' selected':''}>${LNAME[k]}</option>`).join('');
+SEL.onchange=()=>{ L=SEL.value; localStorage.setItem('browlang',L); applyLang(); };
+
+
+const bind = (id,key)=>{
+  const b=document.getElementById(id);
+  b.onclick=()=>{ S[key]=!S[key]; b.classList.toggle('on',S[key]); };
+};
+bind('bGuide','guide'); bind('bBrow','brow'); bind('bOver','over');
+document.getElementById('bFlip').onclick=()=>{ S.flip=!S.flip; };
+const FZ=document.getElementById('freeze');
+FZ.onclick=()=>{
+  S.freeze=!S.freeze; FZ.classList.toggle('on',S.freeze);
+  FZ.textContent = S.freeze ? t('frozen') : t('freeze');
+  if(!S.freeze) S.frozen=null;
+};
+
+// --- landmark groups (MediaPipe FaceMesh 478) ---
+// 画面右側に映る眉（本人の左眉）/ 画面左側（本人の右眉）
+const BROW_R = [70,63,105,66,107];      // upper line, medial->lateral
+const BROW_R_LO = [46,53,52,65,55];     // lower line
+const BROW_L = [300,293,334,296,336];
+const BROW_L_LO = [276,283,282,295,285];
+const NOSE_R = 129, NOSE_L = 358;       // 小鼻の外側
+const EYE_R_OUT = 33, EYE_R_IN = 133;
+const EYE_L_OUT = 263, EYE_L_IN = 362;
+const IRIS_R = 468, IRIS_L = 473;
+
+let W=0,H=0;
+
+function fit(){
+  const vw=V.videoWidth, vh=V.videoHeight;
+  if(!vw) return;
+  const maxW=window.innerWidth, maxH=window.innerHeight;
+  const r=Math.min(maxW/vw, maxH/vh);
+  W=C.width=Math.round(vw*r); H=C.height=Math.round(vh*r);
+}
+window.addEventListener('resize',fit);
+
+const px = (lm,i)=>({x:lm[i].x*W, y:lm[i].y*H});
+
+// 小鼻を起点に through 点を通る直線を、眉より上まで伸ばす
+function ray(from,through,topY){
+  const dx=through.x-from.x, dy=through.y-from.y;
+  if(Math.abs(dy)<1e-6) return [from,through];
+  const t=(topY-from.y)/dy;
+  return [{x:from.x, y:from.y}, {x:from.x+dx*t, y:topY}];
+}
+
+function line(pts,color,width,dash){
+  X.save();
+  X.strokeStyle=color; X.lineWidth=width; X.lineCap='round'; X.lineJoin='round';
+  X.setLineDash(dash||[]);
+  X.beginPath(); X.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) X.lineTo(pts[i].x,pts[i].y);
+  X.stroke(); X.restore();
+}
+function dot(p,color,r){
+  X.save(); X.fillStyle=color; X.beginPath(); X.arc(p.x,p.y,r||4,0,Math.PI*2); X.fill(); X.restore();
+}
+
+function sideGuides(lm, nose, irisIdx, eyeOutIdx, browIdxs){
+  const n=px(lm,nose);
+  const iris=px(lm,irisIdx);
+  const eo=px(lm,eyeOutIdx);
+  const brows=browIdxs.map(i=>px(lm,i));
+  const topY=Math.min(...brows.map(p=>p.y))-H*0.05;
+  return {
+    head: ray(n,{x:n.x,y:n.y-10},topY),      // 眉頭：小鼻から垂直
+    peak: ray(n,iris,topY),                   // 眉山：小鼻→黒目中心
+    tail: ray(n,eo,topY),                     // 眉尻：小鼻→目尻
+    brows
+  };
+}
+
+function drawGuides(lm){
+  const gR=sideGuides(lm,NOSE_R,IRIS_R,EYE_R_OUT,BROW_R);
+  const gL=sideGuides(lm,NOSE_L,IRIS_L,EYE_L_OUT,BROW_L);
+  for(const g of [gR,gL]){
+    line(g.head,'rgba(255,91,58,.95)',2);
+    line(g.peak,'rgba(255,91,58,.6)',1.5,[6,5]);
+    line(g.tail,'rgba(255,91,58,.95)',2);
+  }
+  // 水平：眉頭の高さと眉尻の高さ（左右共通の基準）
+  const headY=(gR.brows[0].y+gL.brows[0].y)/2;
+  const tailY=(gR.brows[4].y+gL.brows[4].y)/2;
+  line([{x:W*0.08,y:headY},{x:W*0.92,y:headY}],'rgba(255,91,58,.35)',1,[3,6]);
+  line([{x:W*0.08,y:tailY},{x:W*0.92,y:tailY}],'rgba(255,91,58,.35)',1,[3,6]);
+  return {gR,gL,headY,tailY};
+}
+
+function drawBrow(lm){
+  for(const [up,lo] of [[BROW_R,BROW_R_LO],[BROW_L,BROW_L_LO]]){
+    line(up.map(i=>px(lm,i)),'rgba(78,201,160,.95)',2.5);
+    line(lo.map(i=>px(lm,i)),'rgba(78,201,160,.45)',1.5);
+    dot(px(lm,up[0]),'#4ec9a0',3.5);
+    dot(px(lm,up[4]),'#4ec9a0',3.5);
+  }
+}
+
+// ガイドの外側（眉尻ラインより外 / 眉頭ラインより内）をハイライト
+function drawOver(lm,g){
+  const mark=(p)=>{ X.save(); X.fillStyle='rgba(255,194,77,.85)';
+    X.beginPath(); X.arc(p.x,p.y,6,0,Math.PI*2); X.fill();
+    X.strokeStyle='rgba(255,194,77,.5)'; X.lineWidth=2; X.beginPath();
+    X.arc(p.x,p.y,11,0,Math.PI*2); X.stroke(); X.restore(); };
+
+  const check=(side,brows,headLine,tailLine,inward)=>{
+    const hx=headLine[1].x, tx=tailLine[1].x;
+    for(const p of brows){
+      if(inward ? p.x>hx+W*0.012 : p.x<hx-W*0.012) mark(p);   // 眉頭より内側に出ている
+      if(inward ? p.x<tx-W*0.012 : p.x>tx+W*0.012) mark(p);   // 眉尻より外に出ている
+    }
+  };
+  check('R',g.gR.brows,g.gR.head,g.gR.tail,true);
+  check('L',g.gL.brows,g.gL.head,g.gL.tail,false);
+}
+
+function symmetry(lm,g){
+  const rh=px(lm,BROW_R[0]), lh=px(lm,BROW_L[0]);
+  const rt=px(lm,BROW_R[4]), lt=px(lm,BROW_L[4]);
+  const rp=px(lm,BROW_R[2]), lp=px(lm,BROW_L[2]);
+  const eyeW=Math.abs(px(lm,EYE_L_OUT).x-px(lm,EYE_R_OUT).x)||1;
+  const mm=(d)=> (d/eyeW*95).toFixed(1); // 両目尻間を約95mmと仮定
+  const j=(a,b)=>{
+    const d=Math.abs(a.y-b.y);
+    const col = d/eyeW<0.012 ? 'var(--ok)' : d/eyeW<0.025 ? 'var(--warn)' : 'var(--accent)';
+    return `<span style="color:${col}">${mm(d)}</span>`;
+  };
+  SYM.innerHTML =
+    `${t('gap')} <span style="color:var(--dim)">${t('unit')}</span><br>`+
+    `${t('head')} <b>${j(rh,lh)}</b><br>`+
+    `${t('peak')} <b>${j(rp,lp)}</b><br>`+
+    `${t('tail')} <b>${j(rt,lt)}</b>`;
+}
+
+function render(lm){
+  X.clearRect(0,0,W,H);
+  X.save();
+  if(S.flip){ X.translate(W,0); X.scale(-1,1); }
+  X.drawImage(V,0,0,W,H);
+  const use = (S.freeze && S.frozen) ? S.frozen : lm;
+  if(S.freeze && !S.frozen && lm) S.frozen = lm;
+  if(use){
+    let g=null;
+    if(S.guide) g=drawGuides(use);
+    if(S.brow) drawBrow(use);
+    if(S.over && g) drawOver(use,g);
+  }
+  X.restore();
+  if(use) symmetry(use, null);
+}
+
+// --- boot ---
+const MPBASE='https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
+
+function status(html){ MSG.classList.remove('hide'); MSG.innerHTML=html; }
+function openLink(){
+  return `<br><br><a href="${location.href}" target="_blank" rel="noopener"
+    style="display:inline-block;padding:10px 16px;border:1px solid var(--accent);
+    border-radius:10px;color:var(--accent);text-decoration:none;font-size:13px">
+    ${L==='ja'?'別タブで開く':'Open in a new tab'}</a>`;
+}
+
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    const el=document.createElement('script');
+    el.src=src; el.async=true;
+    el.onload=()=>res();
+    el.onerror=()=>rej(new Error('CDN load failed'));
+    document.head.appendChild(el);
+  });
+}
+
+async function boot(){
+  // 1) camera first — the permission prompt should appear immediately
+  status(`${t('perm')}<br><span style="font-size:12px">${t('hint')}</span>`);
+  let stream;
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      throw new Error('getUserMedia unavailable');
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user', width:{ideal:1280}, height:{ideal:960}}, audio:false
+    });
+  }catch(e){
+    status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">camera: ${e.name||e.message}</span>
+      <br><span style="font-size:12px">${t('fhint')}</span>${openLink()}`);
+    return;
+  }
+  V.srcObject=stream;
+  await V.play().catch(()=>{});
+
+  // 2) library
+  status(`<span style="font-size:12px">loading… 2/2</span>`);
+  try{
+    await loadScript(MPBASE+'face_mesh.js');
+    if(typeof window.FaceMesh!=='function') throw new Error('FaceMesh not exposed');
+  }catch(e){
+    status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">lib: ${e.message}</span>
+      <br><span style="font-size:12px">${t('fhint')}</span>${openLink()}`);
+    return;
+  }
+
+  const fm=new window.FaceMesh({locateFile:(f)=>MPBASE+f});
+  fm.setOptions({maxNumFaces:1, refineLandmarks:true,
+    minDetectionConfidence:0.5, minTrackingConfidence:0.5});
+
+  let last=null, got=false;
+  fm.onResults(r=>{
+    if(r.multiFaceLandmarks && r.multiFaceLandmarks[0]) last=r.multiFaceLandmarks[0];
+    if(!got){ got=true; MSG.classList.add('hide'); PANEL.style.display='block'; }
+    render(last);
+  });
+
+  fit();
+  // show the mirror straight away, even before the first detection
+  MSG.classList.add('hide'); PANEL.style.display='block';
+
+  let busy=false;
+  const loop=async()=>{
+    if(!busy && V.readyState>=2){
+      busy=true;
+      try{ await fm.send({image:V}); }
+      catch(e){ status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">wasm: ${e.message||e}</span>${openLink()}`); return; }
+      busy=false;
+    } else if(V.readyState>=2){ render(last); }
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+applyLang();
+boot();
+</script>
+</body>
+</html>
