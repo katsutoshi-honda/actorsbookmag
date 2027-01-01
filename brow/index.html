@@ -10,6 +10,7 @@ window.__boom=function(m){
   var txt=String(m).slice(0,200);
   if(window.__ok){ var c=document.getElementById('pose');      // running: a chip, not a blank screen
     window.__errChip=txt;
+    clearTimeout(window.__ect); window.__ect=setTimeout(function(){window.__errChip=null;},6000);
     if(c){c.textContent=txt;c.style.display='block';} console.error(m); return; }
   var el=document.getElementById('msg');
   if(el){el.classList.remove('hide');el.dataset.err='1';
@@ -90,43 +91,43 @@ const SYM=document.getElementById('sym'), POSE=document.getElementById('pose');
 /* ---------------- i18n ---------------- */
 const T={
  ja:{guide:'ガイド',brow:'眉ライン',over:'ズレ',freeze:'ガイドを固定',frozen:'ガイド固定中',flip:'左右反転',
-  lg:'黄金比ガイド',lb:'今の眉',lo:'眉頭・眉尻がガイド外',arch:'山位置',gap:'高さ差',unit:'mm',head:'眉頭',peak:'眉山',tail:'眉尻',
+  lg:'黄金比ガイド',lb:'今の眉',lo:'眉頭が内側／眉尻が外側',arch:'山位置',stale:'映像が止まりました',gap:'高さ差',unit:'mm',head:'眉頭',peak:'眉山',tail:'眉尻',
   perm:'カメラを許可してください',hint:'許可が出ない場合は、このページを<br>ブラウザのタブで直接開いてください',
   fail:'起動できませんでした',fhint:'ブラウザのタブで直接開くと<br>カメラが使えることがあります',
   tilt:'顔を上下に向けすぎ',turn:'正面を向いてください',far:'もう少し近づいてください',
   priv:'映像は端末内だけで処理され、どこにも送信されません'},
  en:{guide:'Guides',brow:'Brow line',over:'Off-guide',freeze:'Freeze guides',frozen:'Guides frozen',flip:'Mirror',
-  lg:'Golden-ratio guides',lb:'Your brows',lo:'Head/tail off the guide',arch:'Arch',gap:'Height gap',unit:'mm',head:'Inner',peak:'Arch',tail:'Tail',
+  lg:'Golden-ratio guides',lb:'Your brows',lo:'Head inside / tail outside',arch:'Arch',stale:'Video stopped',gap:'Height gap',unit:'mm',head:'Inner',peak:'Arch',tail:'Tail',
   perm:'Please allow camera access',hint:'If no prompt appears,<br>open this page directly in a browser tab',
   fail:'Could not start',fhint:'Opening this page directly in a browser tab<br>often fixes camera access',
   tilt:'Too much up/down tilt',turn:'Face the camera straight on',far:'Move a little closer',
   priv:'Everything runs on your device. No image is ever uploaded.'},
  ko:{guide:'가이드',brow:'눈썹 라인',over:'어긋남',freeze:'가이드 고정',frozen:'가이드 고정 중',flip:'좌우 반전',
-  lg:'황금비 가이드',lb:'현재 눈썹',lo:'앞머리·꼬리가 가이드 밖',arch:'산 위치',gap:'높이 차',unit:'mm',head:'앞머리',peak:'산',tail:'꼬리',
+  lg:'황금비 가이드',lb:'현재 눈썹',lo:'앞머리 안쪽 / 꼬리 바깥쪽',arch:'산 위치',stale:'영상이 멈췄습니다',gap:'높이 차',unit:'mm',head:'앞머리',peak:'산',tail:'꼬리',
   perm:'카메라를 허용해 주세요',hint:'허용 창이 뜨지 않으면<br>브라우저 탭에서 직접 열어 주세요',
   fail:'실행할 수 없습니다',fhint:'브라우저 탭에서 직접 열면<br>카메라가 작동할 수 있습니다',
   tilt:'고개를 너무 들거나 숙임',turn:'정면을 봐 주세요',far:'조금 더 가까이',
   priv:'모든 처리는 기기 안에서만 이루어지며 전송되지 않습니다'},
  zh:{guide:'参考线',brow:'眉形线',over:'偏差',freeze:'固定参考线',frozen:'已固定',flip:'左右镜像',
-  lg:'黄金比例参考线',lb:'当前眉形',lo:'眉头·眉尾超出参考线',arch:'眉峰位置',gap:'高度差',unit:'毫米',head:'眉头',peak:'眉峰',tail:'眉尾',
+  lg:'黄金比例参考线',lb:'当前眉形',lo:'眉头偏内／眉尾偏外',arch:'眉峰位置',stale:'画面已停止',gap:'高度差',unit:'毫米',head:'眉头',peak:'眉峰',tail:'眉尾',
   perm:'请允许使用摄像头',hint:'如果没有弹出授权，<br>请在浏览器标签页中直接打开',
   fail:'无法启动',fhint:'在浏览器标签页中直接打开<br>通常可以解决',
   tilt:'抬头或低头过多',turn:'请正对镜头',far:'请靠近一些',
   priv:'全部在本机处理，不会上传任何影像'},
  es:{guide:'Guías',brow:'Línea de ceja',over:'Desvío',freeze:'Fijar guías',frozen:'Guías fijadas',flip:'Espejo',
-  lg:'Guías de proporción áurea',lb:'Tus cejas',lo:'Inicio/cola fuera de la guía',arch:'Arco',gap:'Diferencia de altura',unit:'mm',head:'Inicio',peak:'Arco',tail:'Cola',
+  lg:'Guías de proporción áurea',lb:'Tus cejas',lo:'Inicio por dentro / cola por fuera',arch:'Arco',stale:'El vídeo se detuvo',gap:'Diferencia de altura',unit:'mm',head:'Inicio',peak:'Arco',tail:'Cola',
   perm:'Permite el acceso a la cámara',hint:'Si no aparece el permiso,<br>abre esta página en una pestaña del navegador',
   fail:'No se pudo iniciar',fhint:'Abrirla directamente en el navegador<br>suele resolver el acceso',
   tilt:'Inclinación vertical excesiva',turn:'Mira de frente a la cámara',far:'Acércate un poco',
   priv:'Todo se procesa en tu dispositivo. No se envía ninguna imagen.'},
  pt:{guide:'Guias',brow:'Linha da sobrancelha',over:'Desvio',freeze:'Fixar guias',frozen:'Guias fixadas',flip:'Espelhar',
-  lg:'Guias de proporção áurea',lb:'Suas sobrancelhas',lo:'Início/cauda fora da guia',arch:'Arco',gap:'Diferença de altura',unit:'mm',head:'Início',peak:'Arco',tail:'Cauda',
+  lg:'Guias de proporção áurea',lb:'Suas sobrancelhas',lo:'Início por dentro / cauda por fora',arch:'Arco',stale:'O vídeo parou',gap:'Diferença de altura',unit:'mm',head:'Início',peak:'Arco',tail:'Cauda',
   perm:'Permita o acesso à câmera',hint:'Se o pedido não aparecer,<br>abra esta página em uma aba do navegador',
   fail:'Não foi possível iniciar',fhint:'Abrir direto no navegador<br>costuma resolver',
   tilt:'Inclinação vertical excessiva',turn:'Olhe de frente para a câmera',far:'Chegue um pouco mais perto',
   priv:'Tudo roda no seu aparelho. Nenhuma imagem é enviada.'},
  id:{guide:'Panduan',brow:'Garis alis',over:'Selisih',freeze:'Kunci panduan',frozen:'Terkunci',flip:'Cermin',
-  lg:'Panduan rasio emas',lb:'Alis kamu',lo:'Pangkal/ujung di luar panduan',arch:'Puncak',gap:'Selisih tinggi',unit:'mm',head:'Pangkal',peak:'Puncak',tail:'Ujung',
+  lg:'Panduan rasio emas',lb:'Alis kamu',lo:'Pangkal ke dalam / ujung ke luar',arch:'Puncak',stale:'Video berhenti',gap:'Selisih tinggi',unit:'mm',head:'Pangkal',peak:'Puncak',tail:'Ujung',
   perm:'Izinkan akses kamera',hint:'Jika izin tidak muncul,<br>buka halaman ini langsung di tab browser',
   fail:'Gagal memulai',fhint:'Membuka langsung di browser<br>biasanya mengatasi masalah',
   tilt:'Terlalu menunduk atau mendongak',turn:'Hadap lurus ke kamera',far:'Sedikit lebih dekat',
@@ -139,7 +140,8 @@ function detect(){const l=((navigator.languages&&navigator.languages[0])||naviga
  if(l.startsWith('id')||l.startsWith('in'))return'id'; return'en';}
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
           set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let L=LS.get('browlang')||detect(); if(!T[L])L='en';
+let L=LS.get('browlang')||detect();
+if(!Object.prototype.hasOwnProperty.call(T,L)) L='en';
 const t=k=>T[L][k];
 
 const S={guide:true,brow:true,over:true,freeze:false,flip:true,frozen:null};
@@ -230,7 +232,7 @@ function irisGeom(lm,ids,F){
   // z noise, and a screen-2D length shrinks when the head turns. Projecting onto axes
   // built from distant landmarks avoids both.
   const d2=(a,b)=>Math.hypot(F.s(a)-F.s(b), F.h(a)-F.h(b));
-  const d=Math.max(d2(ring[0],ring[2]), d2(ring[1],ring[3]));
+  const d=(d2(ring[0],ring[2])+d2(ring[1],ring[3]))/2;   // mean, not max: a max of noisy estimates biases high
   let outer=ring[0]; for(const q of ring) if(Math.abs(F.s(q))>Math.abs(F.s(outer))) outer=q;
   return {center:c, diameter:d, outer};
 }
@@ -292,7 +294,7 @@ function fitApex(pts,F){
 function analyse(lm){
   const F=frame(lm);
   const iR=irisGeom(lm,IRIS_R,F), iL=irisGeom(lm,IRIS_L,F);
-  const irisPx=Math.max(iR.diameter,iL.diameter);
+  const irisPx=(iR.diameter+iL.diameter)/2;
   const mmPerPx=IRIS_MM/Math.max(irisPx,1e-6);
 
   const browR=BROW_R_UP.map(i=>P(lm,i)), browL=BROW_L_UP.map(i=>P(lm,i));
@@ -315,8 +317,8 @@ function analyse(lm){
     // The arch is the vertex of a quadratic through the five upper points, not the
     // highest of them: on a flat brow the argmax jumps between points and the reading
     // swings by centimetres.
-    let V=fitApex(sd.up,F);
-    if(V && V.rise*mmPerPx < 1.2) V=null;   // a brow this flat has no arch worth naming
+    const V=fitApex(sd.up,F);               // the gate is applied outside: see archGate()
+    sd.archRise = V ? V.rise*mmPerPx : 0;
     sd.apexS=V?V.s:null; sd.apexH=V?V.h:null;
     const sArch = V ? sAtHeight(sd.alar,sd.peakDir,V.h,F) : null;
     sd.apexOff = (V&&sArch!==null) ? (V.s-sArch)*sd.sign : null;  // + = arch sits outside its guide
@@ -362,8 +364,20 @@ function drawOver(A){
         X.strokeStyle='rgba(255,194,77,.45)';X.lineWidth=2;X.beginPath();X.arc(q.x,q.y,10.5,0,7);X.stroke();X.restore();
       }}}}
 
+const GATE={R:false,L:false};
+/* An arch that sits near the threshold would switch on and off many times a
+   second — and a brow being plucked passes straight through that band. */
+function archGate(A){
+  const on=1.4, off=1.0;
+  A.sides.forEach((sd,i)=>{ const k=i?'L':'R';
+    if(sd.apexH===null) GATE[k]=false;
+    else if(GATE[k]) GATE[k] = sd.archRise > off;
+    else             GATE[k] = sd.archRise > on;
+    if(!GATE[k]){ sd.apexH=null; sd.apexS=null; sd.apexOff=null; }
+  });}
+const LIVE={t:0};
 let lastSym='', lastOp=-1;
-function readout(A){
+function readout(A,stale){
   const F=A.F;
   const gap=(a,b)=>{ if(a===null||b===null||!isFinite(a)||!isFinite(b)) return '<b>--</b>';
     const r=Math.abs(a-b)*A.mmPerPx;
@@ -380,12 +394,13 @@ function readout(A){
     `<span style="color:var(--dim)">${t('arch')}</span> <b>${off(R)} / ${off(Lh)}</b>`;
   if(html!==lastSym){SYM.innerHTML=html;lastSym=html;}
   let w='';
-  if(A.small) w=t('far');
-  else if(Math.abs(A.yaw)>25) w=t('turn');
+  if(stale) w=t('stale');
+  else if(A.small) w=t('far');
+  else if(Math.abs(A.yaw)>18) w=t('turn');
   if(!window.__errChip){                       // never paint over a reported failure
     const show = S.freeze ? '' : w;            // a frozen pose says nothing about the live one
     POSE.textContent=show; POSE.style.display=show?'block':'none'; }
-  const trust=!w, op=trust?1:0.35;
+  const trust=!w && !stale, op=trust?1:0.35;
   if(op!==lastOp){SYM.style.opacity=op;lastOp=op;}
   return trust;}
 
@@ -402,7 +417,9 @@ function render(raw){
       if(window.__ae===1) console.error('analyse',e);
       if(window.__ae===60) window.__boom('analyse: '+(e.message||e)); }
     if(A){ window.__ae=0;
-      const trust=readout(A);
+      archGate(A);
+      const stale = LIVE.t>0 && (performance.now()-LIVE.t)>2500;   // pipeline stopped feeding us
+      const trust=readout(A,stale);
       X.globalAlpha = trust?1:0.35;
       if(S.guide) drawGuides(A);
       if(S.brow)  drawBrow(A);
@@ -452,6 +469,8 @@ async function boot(){
   if(!V.videoWidth){ status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">no video dimensions</span>
     <br><span style="font-size:12px">${t('fhint')}</span>${openLink()}`,1); return; }
   fit();
+  if(!W||!H){ status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">zero canvas size</span>
+    <br><span style="font-size:12px">${t('fhint')}</span>${openLink()}`,1); return; }
 
   try{ await loadScript(MPBASE+'face_mesh.js');
        if(typeof window.FaceMesh!=='function') throw new Error('FaceMesh not exposed');
@@ -465,6 +484,7 @@ async function boot(){
   const reveal=()=>{ if(shown)return; shown=true; window.__ok=1; clearTimeout(watchdog);
     MSG.classList.add('hide'); PANEL.style.display='block'; };
   fm.onResults(r=>{
+    LIVE.t=performance.now();
     const d=r.multiFaceLandmarks&&r.multiFaceLandmarks[0];
     if(d) last=smooth(d);
     render(last); reveal();                       // only hide the message once a frame really drew
@@ -481,7 +501,7 @@ async function boot(){
       busy=true;
       try{ await fm.send({image:V}); fails=0; }
       catch(e){ fails++;
-        if(fails>=10){ clearTimeout(watchdog);
+        if(fails>=10){ clearTimeout(watchdog); stream.getTracks().forEach(k=>k.stop());
           status(`${t('fail')}<br><span style="font-size:11px;color:#ff5b3a">wasm: ${e.message||e}</span>${openLink()}`,1);
           return; } }
       busy=false;
