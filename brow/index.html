@@ -53,6 +53,15 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
   #msg.hide{display:none}
   .legend{font-size:10px;color:var(--dim);letter-spacing:.04em;text-align:center;line-height:1.8}
   .sw{display:inline-block;width:8px;height:2px;vertical-align:middle;margin:0 4px 2px 0}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle;margin:0 4px 1px 0}
+  #strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  #strip::-webkit-scrollbar{display:none}
+  #strip button{flex:0 0 auto;padding:9px 13px;font-size:12px;border-radius:999px;position:relative}
+  #strip button .star{color:var(--warn);margin-left:4px;font-size:10px}
+  #strip button.on .star{color:#0d0d0f}
+  #rec{font-size:11px;color:var(--dim);text-align:center;padding:0 0 9px;line-height:1.6}
+  #rec b{color:var(--fg);font-weight:600}
+  .row button{font-size:12px;padding:11px 4px}
   .priv{font-size:9px;color:#5a5853;text-align:center;margin-top:6px;letter-spacing:.03em}
 </style>
 </head>
@@ -66,19 +75,18 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
 <div id="msg"></div>
 
 <div id="panel">
+  <div id="strip"></div>
+  <div id="rec"></div>
   <div class="row">
-    <button id="bGuide" class="on"></button>
-    <button id="bBrow" class="on"></button>
     <button id="bOver" class="on"></button>
-  </div>
-  <div class="row">
+    <button id="bGuide"></button>
     <button id="freeze"></button>
     <button id="bFlip"></button>
   </div>
   <div class="legend">
-    <span class="sw" style="background:#ff5b3a"></span><span id="lg1"></span>
-    <span class="sw" style="background:#4ec9a0"></span><span id="lg2"></span>
-    <span class="sw" style="background:#ffc24d"></span><span id="lg3"></span>
+    <span class="dot" style="background:#ff5b3a"></span><span id="lg1"></span>
+    <span class="dot" style="background:#ffc24d"></span><span id="lg2"></span>
+    <span class="dot" style="background:#6eaaff"></span><span id="lg3"></span>
   </div>
   <div class="priv" id="priv"></div>
 </div>
@@ -87,52 +95,63 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
 const V=document.getElementById('v'), C=document.getElementById('c'), X=C.getContext('2d');
 const MSG=document.getElementById('msg'), PANEL=document.getElementById('panel');
 const SYM=document.getElementById('sym'), POSE=document.getElementById('pose');
+const REC=document.getElementById('rec');
 
 /* ---------------- i18n ---------------- */
 const T={
- ja:{guide:'ガイド',brow:'眉ライン',over:'ズレ',freeze:'ガイドを固定',frozen:'ガイド固定中',flip:'左右反転',
+ ja:{guide:'黄金比',brow:'眉ライン',over:'差分',freeze:'ガイドを固定',frozen:'ガイド固定中',flip:'左右反転',
   lg:'黄金比ガイド',lb:'今の眉',lo:'眉頭が内側／眉尻が外側',arch:'山位置',stale:'映像が止まりました',gap:'高さ差',unit:'mm',head:'眉頭',peak:'眉山',tail:'眉尻',
   perm:'カメラを許可してください',hint:'許可が出ない場合は、このページを<br>ブラウザのタブで直接開いてください',
   fail:'起動できませんでした',fhint:'ブラウザのタブで直接開くと<br>カメラが使えることがあります',
   tilt:'顔を上下に向けすぎ',turn:'正面を向いてください',far:'もう少し近づいてください',
   priv:'映像は端末内だけで処理され、どこにも送信されません'},
- en:{guide:'Guides',brow:'Brow line',over:'Off-guide',freeze:'Freeze guides',frozen:'Guides frozen',flip:'Mirror',
+ en:{guide:'Golden ratio',brow:'Brow line',over:'Difference',freeze:'Freeze guides',frozen:'Guides frozen',flip:'Mirror',
   lg:'Golden-ratio guides',lb:'Your brows',lo:'Head inside / tail outside',arch:'Arch',stale:'Video stopped',gap:'Height gap',unit:'mm',head:'Inner',peak:'Arch',tail:'Tail',
   perm:'Please allow camera access',hint:'If no prompt appears,<br>open this page directly in a browser tab',
   fail:'Could not start',fhint:'Opening this page directly in a browser tab<br>often fixes camera access',
   tilt:'Too much up/down tilt',turn:'Face the camera straight on',far:'Move a little closer',
   priv:'Everything runs on your device. No image is ever uploaded.'},
- ko:{guide:'가이드',brow:'눈썹 라인',over:'어긋남',freeze:'가이드 고정',frozen:'가이드 고정 중',flip:'좌우 반전',
+ ko:{guide:'황금비',brow:'눈썹 라인',over:'어긋남',freeze:'가이드 고정',frozen:'가이드 고정 중',flip:'좌우 반전',
   lg:'황금비 가이드',lb:'현재 눈썹',lo:'앞머리 안쪽 / 꼬리 바깥쪽',arch:'산 위치',stale:'영상이 멈췄습니다',gap:'높이 차',unit:'mm',head:'앞머리',peak:'산',tail:'꼬리',
   perm:'카메라를 허용해 주세요',hint:'허용 창이 뜨지 않으면<br>브라우저 탭에서 직접 열어 주세요',
   fail:'실행할 수 없습니다',fhint:'브라우저 탭에서 직접 열면<br>카메라가 작동할 수 있습니다',
   tilt:'고개를 너무 들거나 숙임',turn:'정면을 봐 주세요',far:'조금 더 가까이',
   priv:'모든 처리는 기기 안에서만 이루어지며 전송되지 않습니다'},
- zh:{guide:'参考线',brow:'眉形线',over:'偏差',freeze:'固定参考线',frozen:'已固定',flip:'左右镜像',
+ zh:{guide:'黄金比例',brow:'眉形线',over:'偏差',freeze:'固定参考线',frozen:'已固定',flip:'左右镜像',
   lg:'黄金比例参考线',lb:'当前眉形',lo:'眉头偏内／眉尾偏外',arch:'眉峰位置',stale:'画面已停止',gap:'高度差',unit:'毫米',head:'眉头',peak:'眉峰',tail:'眉尾',
   perm:'请允许使用摄像头',hint:'如果没有弹出授权，<br>请在浏览器标签页中直接打开',
   fail:'无法启动',fhint:'在浏览器标签页中直接打开<br>通常可以解决',
   tilt:'抬头或低头过多',turn:'请正对镜头',far:'请靠近一些',
   priv:'全部在本机处理，不会上传任何影像'},
- es:{guide:'Guías',brow:'Línea de ceja',over:'Desvío',freeze:'Fijar guías',frozen:'Guías fijadas',flip:'Espejo',
+ es:{guide:'Proporción',brow:'Línea de ceja',over:'Desvío',freeze:'Fijar guías',frozen:'Guías fijadas',flip:'Espejo',
   lg:'Guías de proporción áurea',lb:'Tus cejas',lo:'Inicio por dentro / cola por fuera',arch:'Arco',stale:'El vídeo se detuvo',gap:'Diferencia de altura',unit:'mm',head:'Inicio',peak:'Arco',tail:'Cola',
   perm:'Permite el acceso a la cámara',hint:'Si no aparece el permiso,<br>abre esta página en una pestaña del navegador',
   fail:'No se pudo iniciar',fhint:'Abrirla directamente en el navegador<br>suele resolver el acceso',
   tilt:'Inclinación vertical excesiva',turn:'Mira de frente a la cámara',far:'Acércate un poco',
   priv:'Todo se procesa en tu dispositivo. No se envía ninguna imagen.'},
- pt:{guide:'Guias',brow:'Linha da sobrancelha',over:'Desvio',freeze:'Fixar guias',frozen:'Guias fixadas',flip:'Espelhar',
+ pt:{guide:'Proporção',brow:'Linha da sobrancelha',over:'Desvio',freeze:'Fixar guias',frozen:'Guias fixadas',flip:'Espelhar',
   lg:'Guias de proporção áurea',lb:'Suas sobrancelhas',lo:'Início por dentro / cauda por fora',arch:'Arco',stale:'O vídeo parou',gap:'Diferença de altura',unit:'mm',head:'Início',peak:'Arco',tail:'Cauda',
   perm:'Permita o acesso à câmera',hint:'Se o pedido não aparecer,<br>abra esta página em uma aba do navegador',
   fail:'Não foi possível iniciar',fhint:'Abrir direto no navegador<br>costuma resolver',
   tilt:'Inclinação vertical excessiva',turn:'Olhe de frente para a câmera',far:'Chegue um pouco mais perto',
   priv:'Tudo roda no seu aparelho. Nenhuma imagem é enviada.'},
- id:{guide:'Panduan',brow:'Garis alis',over:'Selisih',freeze:'Kunci panduan',frozen:'Terkunci',flip:'Cermin',
+ id:{guide:'Rasio emas',brow:'Garis alis',over:'Selisih',freeze:'Kunci panduan',frozen:'Terkunci',flip:'Cermin',
   lg:'Panduan rasio emas',lb:'Alis kamu',lo:'Pangkal ke dalam / ujung ke luar',arch:'Puncak',stale:'Video berhenti',gap:'Selisih tinggi',unit:'mm',head:'Pangkal',peak:'Puncak',tail:'Ujung',
   perm:'Izinkan akses kamera',hint:'Jika izin tidak muncul,<br>buka halaman ini langsung di tab browser',
   fail:'Gagal memulai',fhint:'Membuka langsung di browser<br>biasanya mengatasi masalah',
   tilt:'Terlalu menunduk atau mendongak',turn:'Hadap lurus ke kamera',far:'Sedikit lebih dekat',
   priv:'Semua diproses di perangkatmu. Tidak ada gambar yang dikirim.'}
 };
+const NAMES={
+ ja:{natural:'ナチュラル',straight:'平行',arch:'アーチ',angled:'キリッと',thin:'細め',bold:'太め',
+     oval:'卵型',round:'丸型',long:'面長',square:'四角・ベース',heart:'逆三角',
+     rec:'おすすめ',pluck:'抜く',fill:'足す',target:'目指す形',
+     face:'顔型',note:'眉と顔型の相性はメイクの定説にもとづく目安です'},
+ en:{natural:'Natural',straight:'Straight',arch:'Arched',angled:'Angled',thin:'Thin',bold:'Bold',
+     oval:'Oval',round:'Round',long:'Long',square:'Square',heart:'Heart',
+     rec:'suggested',pluck:'remove',fill:'fill in',target:'target shape',
+     face:'Face',note:'Brow-to-face pairings follow makeup convention, not measurement'}};
+const nm=k=>(NAMES[L]&&NAMES[L][k])||NAMES.en[k]||k;
 const LNAME={ja:'日本語',en:'English',ko:'한국어',zh:'中文',es:'Español',pt:'Português',id:'Indonesia'};
 function detect(){const l=((navigator.languages&&navigator.languages[0])||navigator.language||'en').toLowerCase();
  if(l.startsWith('ja'))return'ja'; if(l.startsWith('ko'))return'ko'; if(l.startsWith('zh'))return'zh';
@@ -144,13 +163,14 @@ let L=LS.get('browlang')||detect();
 if(!Object.prototype.hasOwnProperty.call(T,L)) L='en';
 const t=k=>T[L][k];
 
-const S={guide:true,brow:true,over:true,freeze:false,flip:true,frozen:null};
+const S={guide:false,brow:true,over:true,freeze:false,flip:true,frozen:null,shape:0,rec:null};
 const $=id=>document.getElementById(id);
 const FZ=$('freeze');
 function applyLang(){const d=T[L];
-  $('bGuide').textContent=d.guide; $('bBrow').textContent=d.brow; $('bOver').textContent=d.over;
+  $('bGuide').textContent=d.guide; $('bOver').textContent=d.over;
   $('bFlip').textContent=d.flip; FZ.textContent=S.freeze?d.frozen:d.freeze;
-  $('lg1').textContent=d.lg; $('lg2').textContent=d.lb; $('lg3').textContent=d.lo;
+  $('lg1').textContent=nm('target'); $('lg2').textContent=nm('pluck'); $('lg3').textContent=nm('fill');
+  buildStrip();
   $('priv').textContent=d.priv; document.documentElement.lang=L;
   if(!MSG.classList.contains('hide')&&!MSG.dataset.err)
     MSG.innerHTML=`${d.perm}<br><span style="font-size:12px">${d.hint}</span>`;}
@@ -158,12 +178,23 @@ const SEL=$('lang');
 SEL.innerHTML=Object.keys(T).map(k=>`<option value="${k}"${k===L?' selected':''}>${LNAME[k]}</option>`).join('');
 SEL.onchange=()=>{L=SEL.value;LS.set('browlang',L);applyLang();};
 const bind=(id,key)=>{const b=$(id);b.onclick=()=>{S[key]=!S[key];b.classList.toggle('on',S[key]);};};
-bind('bGuide','guide');bind('bBrow','brow');bind('bOver','over');
+bind('bGuide','guide');bind('bOver','over');
+const STRIP=$('strip');
+function buildStrip(){
+  STRIP.innerHTML='';
+  SHAPES.forEach((sp,i)=>{
+    const b=document.createElement('button');
+    b.className=i===S.shape?'on':'';
+    b.innerHTML=nm(sp.id)+(S.rec===sp.id?'<span class="star">&#9733;</span>':'');
+    b.setAttribute('aria-pressed',i===S.shape);
+    b.onclick=()=>{S.shape=i;buildStrip();};
+    STRIP.appendChild(b);
+  });}
 $('bFlip').classList.toggle('on',S.flip);
 $('bFlip').onclick=()=>{S.flip=!S.flip;$('bFlip').classList.toggle('on',S.flip);
   $('bFlip').setAttribute('aria-pressed',S.flip);};
 SEL.setAttribute('aria-label','Language');
-for(const id of ['bGuide','bBrow','bOver','freeze','bFlip'])
+for(const id of ['bGuide','bOver','freeze','bFlip'])
   $(id).setAttribute('aria-pressed',$(id).classList.contains('on'));
 FZ.onclick=()=>{S.freeze=!S.freeze;FZ.classList.toggle('on',S.freeze);
   FZ.textContent=S.freeze?t('frozen'):t('freeze'); if(!S.freeze)S.frozen=null;};
@@ -175,7 +206,22 @@ const BROW_L_UP=[300,293,334,296,336], BROW_L_LO=[276,283,282,295,285];
 const ALAR_R=98,  ALAR_L=327;    // outer base of the nose wing (NOT 129/358 = nose-cheek junction)
 const EYE_R_OUT=33, EYE_L_OUT=263;
 const IRIS_R=[468,469,470,471,472], IRIS_L=[473,474,475,476,477];
-const NOSE_TIP=1, BROW_TOP=10, CHIN=152;
+const NOSE_TIP=1, BROW_TOP=10, CHIN=152, LIP=13;
+const FACE_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,
+ 152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+
+/* Brow shapes, described the way a brow artist would: where the arch sits along
+   the brow, how high it rises, how sharp it is, and how thick it is at the head,
+   the arch and the tail. Millimetres, so they scale to any face. */
+const SHAPES=[
+ {id:'natural', p:0.66, rise:3.5, ang:0.20, th:[5.5,4.8,3.0], tail:1.00},
+ {id:'straight',p:0.78, rise:1.2, ang:0.10, th:[6.0,5.8,4.0], tail:0.96},
+ {id:'arch',    p:0.64, rise:5.5, ang:0.15, th:[5.0,4.4,2.6], tail:1.00},
+ {id:'angled',  p:0.70, rise:6.0, ang:0.75, th:[5.5,4.6,2.6], tail:1.02},
+ {id:'thin',    p:0.65, rise:5.0, ang:0.20, th:[3.6,3.0,2.0], tail:1.00},
+ {id:'bold',    p:0.80, rise:0.8, ang:0.05, th:[7.5,7.0,5.0], tail:0.94}
+];
+const FACE2SHAPE={oval:'natural', round:'angled', long:'straight', square:'arch', heart:'thin'};
 const IRIS_MM=11.7;   // horizontal visible iris diameter, near-constant in adults
 
 let W=0,H=0,sm=null;             // sm = smoothed landmarks
@@ -209,6 +255,7 @@ const len=a=>Math.hypot(a.x,a.y,a.z);
 const norm=a=>{const l=len(a); if(!(l>1e-6)) throw new Error('degenerate vector');
   return{x:a.x/l,y:a.y/l,z:a.z/l};};
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
+const cross=(a,b)=>({x:a.y*b.z-a.z*b.y, y:a.z*b.x-a.x*b.z, z:a.x*b.y-a.y*b.x});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=180/Math.PI;
 
@@ -221,9 +268,12 @@ function frame(lm){
   right=norm(sub(right,mul(up,dot(right,up))));
   const aR=P(lm,ALAR_R), aL=P(lm,ALAR_L);
   const O=mid(aR,aL);
-  return {up,right,O,aR,aL,
+  const n=cross(right,up);             // out of the face, toward the camera
+  return {up,right,n,O,aR,aL,
           s:p=>dot(sub(p,O),right),      // lateral position on the face plane
-          h:p=>dot(sub(p,O),up)};        // height on the face plane
+          h:p=>dot(sub(p,O),up),         // height on the face plane
+          // back to a screen point, keeping the real depth of that part of the face
+          to3:(sv,hv,nOff)=>add(add(add(O,mul(right,sv)),mul(up,hv)),mul(n,nOff||0))};
 }
 
 function irisGeom(lm,ids,F){
@@ -290,8 +340,79 @@ function fitApex(pts,F){
   return {s:sv, h:hv, rise:hv-chord};
 }
 
+/* Width of the face outline at a given height on the face plane. Interpolating
+   the outline ring avoids depending on what any single landmark "means". */
+function widthAt(oval,hh){
+  let l=null,r=null;
+  const scan=(side)=>{ let best=null;
+    for(let i=0;i<oval.length;i++){
+      const a=oval[i], b=oval[(i+1)%oval.length];
+      if(a.side!==side||b.side!==side) continue;
+      if((a.h-hh)*(b.h-hh)>0) continue;                 // segment does not straddle hh
+      const k=(hh-a.h)/((b.h-a.h)||1e-9);
+      const sv=a.s+(b.s-a.s)*k;
+      if(best===null||Math.abs(sv)>Math.abs(best)) best=sv;
+    }
+    return best;};
+  l=scan(1); r=scan(-1);
+  return (l===null||r===null)?null:Math.abs(l-r);
+}
+
+function faceMetrics(lm,F,mmPerPx){
+  const oval=FACE_OVAL.map(i=>{const q=P(lm,i);
+    return {s:F.s(q), h:F.h(q), side:F.s(q)>=0?1:-1};});
+  const hTop=F.h(P(lm,BROW_TOP)), hBot=F.h(P(lm,CHIN));
+  const hBrow=(F.h(P(lm,BROW_R_UP[2]))+F.h(P(lm,BROW_L_UP[2])))/2;
+  const hEye=(F.h(P(lm,EYE_R_OUT))+F.h(P(lm,EYE_L_OUT)))/2;
+  const hLip=F.h(P(lm,LIP));
+  const fore=widthAt(oval,hBrow+(hTop-hBrow)*0.35);
+  const cheek=widthAt(oval,hEye);
+  const jaw=widthAt(oval,hLip);
+  if(fore===null||cheek===null||jaw===null||cheek<=0) return null;
+  const len=hTop-hBot;
+  const lr=len/cheek, fj=fore/jaw, jc=jaw/cheek;
+  // Thresholds separate the classes on a synthetic head; they still want tuning
+  // against real faces before anyone should lean on the label.
+  let shape='oval';
+  if(lr>1.50) shape='long';
+  else if(fj>1.22) shape='heart';
+  else if(lr<1.25) shape='round';
+  else if(jc>0.755) shape='square';
+  return {lenMm:len*mmPerPx, foreMm:fore*mmPerPx, cheekMm:cheek*mmPerPx,
+          jawMm:jaw*mmPerPx, lr, fj, jc, shape};
+}
+
+/* A shape template, fitted to this face: it starts on the brow-head guide at the
+   height of the real brow head, and ends on the brow-tail guide. */
+function bump(u,p,ang){
+  const tt = u<=p ? (p>0?u/p:0) : (p<1?(1-u)/(1-p):0);
+  const sm=tt*tt*(3-2*tt), sh=Math.pow(tt,0.85);
+  return sm*(1-ang)+sh*ang;
+}
+function template(sd,F,mmPerPx,sp){
+  const hH=F.h(sd.ptHead);
+  const sH=sAtHeight(sd.alar,sd.headDir,hH,F);
+  const sT0=sAtHeight(sd.alar,sd.tailDir,hH,F);
+  if(sH===null||sT0===null) return null;
+  const sT=sH+(sT0-sH)*sp.tail;
+  const px=mm=>mm/mmPerPx;
+  const top=[],bot=[];
+  for(let i=0;i<=32;i++){
+    const u=i/32, sv=sH+(sT-sH)*u;
+    const hv=hH+px(sp.rise)*bump(u,sp.p,sp.ang);
+    let th = u<=sp.p ? sp.th[0]+(sp.th[1]-sp.th[0])*(u/(sp.p||1))
+                     : sp.th[1]+(sp.th[2]-sp.th[1])*((u-sp.p)/((1-sp.p)||1));
+    // a real brow comes to a point at the tail and softens at the head
+    if(u>0.80){ const k=(u-0.80)/0.20; th*= 1-0.88*k*k; }
+    if(u<0.07){ const k=1-u/0.07;      th*= 1-0.30*k*k; }
+    top.push({s:sv,h:hv}); bot.push({s:sv,h:hv-px(th)});
+  }
+  return {top,bot,sH,sT,hH};
+}
+
 /* ---------------- main geometry ---------------- */
-function analyse(lm){
+function analyse(lm,sp){
+  sp=sp||SHAPES[0];
   const F=frame(lm);
   const iR=irisGeom(lm,IRIS_R,F), iL=irisGeom(lm,IRIS_L,F);
   const irisPx=(iR.diameter+iL.diameter)/2;
@@ -327,10 +448,16 @@ function analyse(lm){
   // Yaw is exact and needs no calibration. Pitch deliberately has no guard: the
   // face-plane geometry is already exact under pitch, and any pitch measure here
   // would be an uncalibrated per-face offset that a moving baseline simply absorbs.
+  for(const sd of sides){
+    sd.nOff = sd.up.reduce((a,q)=>a+dot(sub(q,F.O),F.n),0)/sd.up.length;
+    sd.tpl  = template(sd,F,mmPerPx,sp);
+  }
+  let metrics=null; try{ metrics=faceMetrics(lm,F,mmPerPx); }catch(e){}
+
   const rt3=sub(P(lm,EYE_L_OUT),P(lm,EYE_R_OUT));
   const yaw=Math.asin(clamp(rt3.z/len(rt3),-1,1))*DEG;
   const small=irisPx < H*0.045;          // below this the readout is noise
-  return {F,sides,mmPerPx,irisPx,topH,yaw,small};
+  return {F,sides,mmPerPx,irisPx,topH,yaw,small,metrics,shape:sp};
 }
 
 function drawGuides(A){
@@ -340,29 +467,49 @@ function drawGuides(A){
     if(sd.tail) line(sd.tail,'rgba(255,91,58,.95)',2);
   }}
 
+function drawTemplate(A){
+  for(const sd of A.sides){
+    if(!sd.tpl) continue;
+    const pt=(q)=>A.F.to3(q.s,q.h,sd.nOff);
+    const ring=sd.tpl.top.map(pt).concat(sd.tpl.bot.slice().reverse().map(pt));
+    X.save();
+    X.beginPath(); X.moveTo(ring[0].x,ring[0].y);
+    for(let i=1;i<ring.length;i++) X.lineTo(ring[i].x,ring[i].y);
+    X.closePath();
+    X.fillStyle='rgba(255,91,58,.16)'; X.fill();
+    X.strokeStyle='rgba(255,91,58,.9)'; X.lineWidth=1.6; X.lineJoin='round'; X.stroke();
+    X.restore();
+  }}
+
+/* Compare the tracked brow outline with the chosen template: above the template
+   means hair to take off, below it means a gap to fill in. */
+function drawDiff(A){
+  const F=A.F, tol=1.5/A.mmPerPx;
+  const at=(arr,sv)=>{                      // template edge height at this lateral position
+    for(let i=0;i<arr.length-1;i++){
+      const a=arr[i], b=arr[i+1];
+      if((a.s-sv)*(b.s-sv)<=0 && a.s!==b.s) return a.h+(b.h-a.h)*((sv-a.s)/(b.s-a.s));
+    } return null;};
+  for(const sd of A.sides){
+    if(!sd.tpl) continue;
+    const mark=(q,col)=>{X.save();X.fillStyle=col;X.beginPath();X.arc(q.x,q.y,5,0,7);X.fill();X.restore();};
+    for(const q of sd.up){
+      const hT=at(sd.tpl.top,F.s(q)); if(hT===null) continue;
+      if(F.h(q)>hT+tol) mark(q,'rgba(255,194,77,.9)');        // above the target: pluck
+      else if(F.h(q)<hT-tol) mark(q,'rgba(110,170,255,.9)');  // below: fill in
+    }
+    for(const q of sd.lo){
+      const hB=at(sd.tpl.bot,F.s(q)); if(hB===null) continue;
+      if(F.h(q)<hB-tol) mark(q,'rgba(255,194,77,.9)');
+      else if(F.h(q)>hB+tol) mark(q,'rgba(110,170,255,.9)');
+    }
+  }}
+
 function drawBrow(A){
   for(const sd of A.sides){
     line(sd.up,'rgba(78,201,160,.95)',2.5);
     line(sd.lo,'rgba(78,201,160,.4)',1.5);
   }}
-
-/* Only the head and the tail are marked: those are the two points the guides
-   actually constrain. The mid-brow points lie inside the band by construction,
-   so flagging them would be meaningless. */
-function drawOver(A){
-  const F=A.F, tol=1.0/A.mmPerPx;
-  for(const sd of A.sides){
-    if(!sd.head||!sd.tail) continue;
-    const checks=[[sd.ptHead,'in'],[sd.ptTail,'out']];
-    for(const [q,kind] of checks){
-      const hh=F.h(q), sp=F.s(q)*sd.sign;
-      const sh=sAtHeight(sd.alar,sd.headDir,hh,F), st=sAtHeight(sd.alar,sd.tailDir,hh,F);
-      if(sh===null||st===null) continue;
-      const bad = kind==='in' ? sp < sh*sd.sign - tol : sp > st*sd.sign + tol;
-      if(bad){
-        X.save();X.fillStyle='rgba(255,194,77,.85)';X.beginPath();X.arc(q.x,q.y,5.5,0,7);X.fill();
-        X.strokeStyle='rgba(255,194,77,.45)';X.lineWidth=2;X.beginPath();X.arc(q.x,q.y,10.5,0,7);X.stroke();X.restore();
-      }}}}
 
 const GATE={R:false,L:false};
 /* An arch that sits near the threshold would switch on and off many times a
@@ -376,6 +523,22 @@ function archGate(A){
     if(!GATE[k]){ sd.apexH=null; sd.apexS=null; sd.apexOff=null; }
   });}
 const LIVE={t:0};
+/* One frame's classification is noisy, so the suggestion is a rolling vote.
+   It is a convention from makeup practice, not a measurement, and says so. */
+const VOTE={n:0,tally:{},cur:null};
+function vote(m){
+  if(!m) return;
+  VOTE.tally[m.shape]=(VOTE.tally[m.shape]||0)+1; VOTE.n++;
+  if(VOTE.n%20) return;
+  let best=null,bv=-1;
+  for(const k in VOTE.tally) if(VOTE.tally[k]>bv){bv=VOTE.tally[k];best=k;}
+  if(VOTE.n>400){ for(const k in VOTE.tally) VOTE.tally[k]*=0.5; VOTE.n=200; }
+  if(best===VOTE.cur) return;
+  VOTE.cur=best; S.rec=FACE2SHAPE[best]||null;
+  REC.innerHTML=`${nm('face')} <b>${nm(best)}</b> &nbsp;/&nbsp; ${nm('rec')} <b>${nm(S.rec)}</b>`
+    +`<br><span style="font-size:9px;color:#5a5853">${nm('note')}</span>`;
+  buildStrip();
+}
 let lastSym='', lastOp=-1;
 function readout(A,stale){
   const F=A.F;
@@ -412,7 +575,7 @@ function render(raw){
   if(S.freeze&&!S.frozen&&raw) S.frozen=raw.map(p=>({x:p.x,y:p.y,z:p.z||0}));
   if(lm && lm.length>=478){
     let A=null;
-    try{ A=analyse(lm); }
+    try{ A=analyse(lm,SHAPES[S.shape]); }
     catch(e){ window.__ae=(window.__ae||0)+1;
       if(window.__ae===1) console.error('analyse',e);
       if(window.__ae===60) window.__boom('analyse: '+(e.message||e)); }
@@ -422,9 +585,11 @@ function render(raw){
       const trust=readout(A,stale);
       X.globalAlpha = trust?1:0.35;
       if(S.guide) drawGuides(A);
-      if(S.brow)  drawBrow(A);
-      if(S.over && trust) drawOver(A);
+      drawTemplate(A);
+      drawBrow(A);
+      if(S.over && trust) drawDiff(A);
       X.globalAlpha=1;
+      if(trust) vote(A.metrics);
     }
   }
   X.restore();}
