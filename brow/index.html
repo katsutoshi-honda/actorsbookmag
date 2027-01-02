@@ -148,31 +148,31 @@ const T={
 const NAMES={
  ja:{natural:'ナチュラル',straight:'平行',arch:'アーチ',angled:'キリッと',thin:'細め',bold:'太め',
      oval:'標準',round:'丸み',long:'面長',square:'エラ張り',rec:'定番',jaw:'顎幅',
-     pluck:'抜く',fill:'足す',target:'目指す形',face:'顔の比率',
+     pluck:'抜く',fill:'描き足すと',target:'削る目標',face:'顔の比率',
      note:'顔の比率は平均顔との差。眉形との相性はメイクの定説で、測定結果ではありません'},
  en:{natural:'Natural',straight:'Straight',arch:'Arched',angled:'Angled',thin:'Thin',bold:'Bold',
      oval:'Average',round:'Rounder',long:'Longer',square:'Wider jaw',rec:'classic',jaw:'jaw',
-     pluck:'remove',fill:'fill in',target:'target shape',face:'Proportions',
+     pluck:'remove',fill:'if drawn in',target:'target',face:'Proportions',
      note:'Proportions are measured against the average face. The brow pairing is makeup convention, not measurement'},
  ko:{natural:'내추럴',straight:'일자',arch:'아치',angled:'각진',thin:'가는',bold:'두꺼운',
      oval:'표준',round:'둥근편',long:'긴편',square:'각진턱',rec:'정석',jaw:'턱폭',
-     pluck:'정리',fill:'채우기',target:'목표 형태',face:'얼굴 비율',
+     pluck:'정리',fill:'그려 넣으면',target:'목표',face:'얼굴 비율',
      note:'비율은 평균 얼굴과의 차이. 눈썹과의 궁합은 메이크업 통념이며 측정 결과가 아닙니다'},
  zh:{natural:'自然',straight:'平直',arch:'拱形',angled:'利落',thin:'纤细',bold:'浓厚',
      oval:'标准',round:'偏圆',long:'偏长',square:'方下颌',rec:'经典',jaw:'下颌宽',
-     pluck:'修掉',fill:'补画',target:'目标形状',face:'面部比例',
+     pluck:'修掉',fill:'若补画',target:'目标',face:'面部比例',
      note:'比例为与平均脸的差异。眉形搭配属于化妆惯例，并非测量结论'},
  es:{natural:'Natural',straight:'Recta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Gruesa',
      oval:'Media',round:'Más redonda',long:'Más larga',square:'Mandíbula ancha',rec:'clásica',jaw:'mandíbula',
-     pluck:'quitar',fill:'rellenar',target:'forma objetivo',face:'Proporciones',
+     pluck:'quitar',fill:'si se dibuja',target:'objetivo',face:'Proporciones',
      note:'Las proporciones se miden frente al rostro medio. La combinación con la ceja es convención de maquillaje, no medición'},
  pt:{natural:'Natural',straight:'Reta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Grossa',
      oval:'Média',round:'Mais redonda',long:'Mais longa',square:'Mandíbula larga',rec:'clássica',jaw:'mandíbula',
-     pluck:'remover',fill:'preencher',target:'forma alvo',face:'Proporções',
+     pluck:'remover',fill:'se desenhar',target:'alvo',face:'Proporções',
      note:'As proporções são medidas contra o rosto médio. A combinação com a sobrancelha é convenção de maquiagem, não medição'},
  id:{natural:'Natural',straight:'Lurus',arch:'Melengkung',angled:'Tegas',thin:'Tipis',bold:'Tebal',
      oval:'Rata-rata',round:'Lebih bulat',long:'Lebih panjang',square:'Rahang lebar',rec:'klasik',jaw:'rahang',
-     pluck:'cabut',fill:'isi',target:'bentuk target',face:'Proporsi',
+     pluck:'cabut',fill:'jika digambar',target:'target',face:'Proporsi',
      note:'Proporsi diukur terhadap wajah rata-rata. Pasangan alisnya adalah konvensi rias, bukan hasil pengukuran'}};
 const nm=k=>(NAMES[L]&&NAMES[L][k])||NAMES.en[k]||k;
 const LNAME={ja:'日本語',en:'English',ko:'한국어',zh:'中文',es:'Español',pt:'Português',id:'Indonesia'};
@@ -391,39 +391,50 @@ function bump(u,p,ang){
   const sm=tt*tt*(3-2*tt), sh=Math.pow(tt,0.85);
   return sm*(1-ang)+sh*ang;
 }
+/* The target is built FROM the brow that is already there, not from an ideal
+   placed on the face. Its ends are your own brow's ends, its underside is your
+   own underside, and its top edge never goes above the hair you have. So the
+   target is always reachable by taking hair off; the shape you pick decides
+   WHERE it comes off. Where the shape would want more than you have, that part
+   is drawn as a dashed line and asked for nothing. */
+function polyAt(pts,F,sv){
+  for(let i=0;i<pts.length-1;i++){
+    const a=pts[i], b=pts[i+1], sa=F.s(a), sb=F.s(b);
+    if((sa-sv)*(sb-sv)<=0 && sa!==sb) return F.h(a)+(F.h(b)-F.h(a))*((sv-sa)/(sb-sa));
+  }
+  const first=pts[0], last=pts[pts.length-1];
+  return Math.abs(sv-F.s(first))<Math.abs(sv-F.s(last)) ? F.h(first) : F.h(last);
+}
+function shAt(arr,sv){            // template arrays hold {s,h}, not 3D points
+  for(let i=0;i<arr.length-1;i++){
+    const a=arr[i], b=arr[i+1];
+    if((a.s-sv)*(b.s-sv)<=0 && a.s!==b.s) return a.h+(b.h-a.h)*((sv-a.s)/(b.s-a.s));
+  }
+  return null;
+}
 function template(sd,F,mmPerPx,sp){
-  const hH=F.h(sd.ptHead);
-  const sH=sAtHeight(sd.alar,sd.headDir,hH,F);
-  const sT0=sAtHeight(sd.alar,sd.tailDir,hH,F);
-  if(sH===null||sT0===null) return null;
-  const sT=sH+(sT0-sH)*sp.tail;
+  const up=sd.up, lo=sd.lo;                 // lateral -> medial, so [4] is the head
+  const sHead=F.s(up[4]), sTail=F.s(up[0]);
+  if(!isFinite(sHead)||!isFinite(sTail)||sHead===sTail) return null;
   const px=mm=>mm/mmPerPx;
-  const taperAt=Math.max(0.80, sp.p+0.05);     // th[2] is reached here, then it tapers to a point
-  const top=[],bot=[];
-  for(let i=0;i<=40;i++){
-    const u=i/40, sv=sH+(sT-sH)*u;
-    const hv=hH+px(sp.rise)*bump(u,sp.p,sp.ang);
-    let th = u<=sp.p ? sp.th[0]+(sp.th[1]-sp.th[0])*(u/(sp.p||1))
-           : u<=taperAt ? sp.th[1]+(sp.th[2]-sp.th[1])*((u-sp.p)/((taperAt-sp.p)||1))
-           : sp.th[2];
-    if(u>taperAt){ const k=(u-taperAt)/((1-taperAt)||1); th*=1-0.88*k*k; }
-    top.push({s:sv,h:hv}); bot.push({s:sv,h:hv-px(th)});
+  const hHead=F.h(up[4]), hTail=F.h(up[0]);
+  const N=40, top=[],bot=[],ideal=[];
+  let anyFill=false;
+  for(let i=0;i<=N;i++){
+    const u=i/N, sv=sHead+(sTail-sHead)*u;
+    const cur=polyAt(up,F,sv);              // your own upper edge here
+    const und=polyAt(lo,F,sv);              // your own underside here
+    const chord=hHead+(hTail-hHead)*u;      // the line joining your brow's two ends
+    const want=chord+px(sp.rise)*bump(u,sp.p,sp.ang);
+    let tgt=Math.min(cur,want);             // never ask for hair that is not there
+    if(u>sp.tail){                          // a shape that wants a shorter tail
+      const k=Math.min(1,(u-sp.tail)/Math.max(1-sp.tail,1e-6));
+      tgt=tgt+(und-tgt)*k*k;                // ramp down to bare skin, no vertical cliff
+    }
+    if(want>cur+px(0.4)) anyFill=true;
+    top.push({s:sv,h:tgt}); bot.push({s:sv,h:Math.min(und,tgt)}); ideal.push({s:sv,h:want});
   }
-  /* Anchoring the top edge at the brow head and then ADDING the arch puts the whole
-     template above the real brow: on the average face that is a 3.9mm offset, and
-     every marker lights up at once. Slide it to the best vertical fit instead, so
-     what the markers show is the difference in SHAPE. */
-  let acc=0,n=0;
-  for(const q of sd.up){
-    const sv=F.s(q), k=(sv-sH)/((sT-sH)||1);
-    if(k<0||k>1) continue;
-    const idx=Math.min(39,Math.max(0,Math.floor(k*40)));
-    const a=top[idx], b=top[idx+1];
-    const hT=a.h+(b.h-a.h)*(k*40-idx);
-    acc+=F.h(q)-hT; n++;
-  }
-  if(n){ const d=acc/n; for(let i=0;i<top.length;i++){ top[i].h+=d; bot[i].h+=d; } }
-  return {top,bot,sH,sT,hH};
+  return {top,bot,ideal,anyFill,sH:sHead,sT:sTail,hH:hHead};
 }
 
 /* ---------------- main geometry ---------------- */
@@ -493,36 +504,36 @@ function drawTemplate(A){
       for(let i=0;i<dp.length-1;i++) if(sv<=dp[i+1].s)
         return dp[i].n+(dp[i+1].n-dp[i].n)*((sv-dp[i].s)/((dp[i+1].s-dp[i].s)||1));
       return dp[dp.length-1].n; };
-    const pt=(q)=>A.F.to3(q.s,q.h,nAt(q.s));
+    const pt=q=>A.F.to3(q.s,q.h,nAt(q.s));
     const ring=sd.tpl.top.map(pt).concat(sd.tpl.bot.slice().reverse().map(pt));
     X.save();
     X.beginPath(); X.moveTo(ring[0].x,ring[0].y);
     for(let i=1;i<ring.length;i++) X.lineTo(ring[i].x,ring[i].y);
     X.closePath();
-    X.fillStyle='rgba(255,91,58,.16)'; X.fill();
-    X.strokeStyle='rgba(255,91,58,.9)'; X.lineWidth=1.6; X.lineJoin='round'; X.stroke();
+    X.fillStyle='rgba(255,91,58,.18)'; X.fill();
+    X.strokeStyle='rgba(255,91,58,.95)'; X.lineWidth=1.8; X.lineJoin='round'; X.stroke();
+    if(sd.tpl.anyFill){                       // only where the shape wants more than you have
+      const id=sd.tpl.ideal.map(pt);
+      X.setLineDash([5,4]); X.strokeStyle='rgba(110,170,255,.75)'; X.lineWidth=1.4;
+      X.beginPath(); X.moveTo(id[0].x,id[0].y);
+      for(let i=1;i<id.length;i++) X.lineTo(id[i].x,id[i].y);
+      X.stroke();
+    }
     X.restore();
   }}
 
-/* Only the upper edge is judged. The lower landmark row is a fixed row of the
-   mesh rather than the underside of the hair, so comparing it to a thickness in
-   millimetres would be comparing the template against a constant. */
+/* Markers sit on hair that is above the target: the part to take off. Nothing
+   ever asks for hair to appear, because the target is capped by what is there. */
 function drawDiff(A){
-  const F=A.F, tol=1.5/A.mmPerPx;
-  const at=(arr,sv)=>{
-    for(let i=0;i<arr.length-1;i++){
-      const a=arr[i], b=arr[i+1];
-      if((a.s-sv)*(b.s-sv)<=0 && a.s!==b.s) return a.h+(b.h-a.h)*((sv-a.s)/(b.s-a.s));
-    } return null;};
+  const F=A.F, tol=1.2/A.mmPerPx;
   for(const sd of A.sides){
     if(!sd.tpl) continue;
-    const mark=(q,col)=>{X.save();X.fillStyle=col;X.beginPath();X.arc(q.x,q.y,5,0,7);X.fill();X.restore();};
     for(const q of sd.up){
-      const hT=at(sd.tpl.top,F.s(q)); if(hT===null) continue;
-      if(F.h(q)>hT+tol) mark(q,'rgba(255,194,77,.9)');        // sits above the shape: take it off
-      else if(F.h(q)<hT-tol) mark(q,'rgba(110,170,255,.9)');  // short of the shape: draw it in
-    }
-  }}
+      const hT=shAt(sd.tpl.top,F.s(q));
+      if(hT===null||!isFinite(hT)) continue;
+      if(F.h(q)>hT+tol){
+        X.save();X.fillStyle='rgba(255,194,77,.9)';X.beginPath();X.arc(q.x,q.y,5,0,7);X.fill();X.restore();
+      }}}}
 
 function drawBrow(A){
   for(const sd of A.sides){
