@@ -60,6 +60,7 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
   #strip button .star{color:var(--warn);margin-left:4px;font-size:10px}
   #strip button.on .star{color:#0d0d0f}
   #rec{font-size:11px;color:var(--dim);text-align:center;padding:0 0 9px;line-height:1.6}
+  #dim{font-size:11px;color:var(--fg);text-align:center;padding:0 0 3px;font-variant-numeric:tabular-nums}
   #rec b{color:var(--fg);font-weight:600}
   .row button{font-size:12px;padding:11px 4px}
   .priv{font-size:9px;color:#5a5853;text-align:center;margin-top:6px;letter-spacing:.03em}
@@ -76,6 +77,7 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
 
 <div id="panel">
   <div id="strip"></div>
+  <div id="dim"></div>
   <div id="rec"></div>
   <div class="row">
     <button id="bOver" class="on"></button>
@@ -85,6 +87,7 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
   </div>
   <div class="legend">
     <span class="dot" style="background:#ff5b3a"></span><span id="lg1"></span>
+    <span class="dot" style="background:#4ec9a0"></span><span id="lg0"></span>
     <span class="dot" style="background:#ffc24d"></span><span id="lg2"></span>
     <span class="dot" style="background:#6eaaff"></span><span id="lg3"></span>
   </div>
@@ -95,7 +98,7 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
 const V=document.getElementById('v'), C=document.getElementById('c'), X=C.getContext('2d');
 const MSG=document.getElementById('msg'), PANEL=document.getElementById('panel');
 const SYM=document.getElementById('sym'), POSE=document.getElementById('pose');
-const REC=document.getElementById('rec');
+const REC=document.getElementById('rec'), DIM=document.getElementById('dim');
 
 /* ---------------- i18n ---------------- */
 const T={
@@ -144,13 +147,33 @@ const T={
 };
 const NAMES={
  ja:{natural:'ナチュラル',straight:'平行',arch:'アーチ',angled:'キリッと',thin:'細め',bold:'太め',
-     oval:'卵型',round:'丸型',long:'面長',square:'四角・ベース',heart:'逆三角',
-     rec:'おすすめ',pluck:'抜く',fill:'足す',target:'目指す形',
-     face:'顔型',note:'眉と顔型の相性はメイクの定説にもとづく目安です'},
+     oval:'標準',round:'丸み',long:'面長',square:'エラ張り',rec:'定番',jaw:'顎幅',
+     pluck:'抜く',fill:'足す',target:'目指す形',face:'顔の比率',
+     note:'顔の比率は平均顔との差。眉形との相性はメイクの定説で、測定結果ではありません'},
  en:{natural:'Natural',straight:'Straight',arch:'Arched',angled:'Angled',thin:'Thin',bold:'Bold',
-     oval:'Oval',round:'Round',long:'Long',square:'Square',heart:'Heart',
-     rec:'suggested',pluck:'remove',fill:'fill in',target:'target shape',
-     face:'Face',note:'Brow-to-face pairings follow makeup convention, not measurement'}};
+     oval:'Average',round:'Rounder',long:'Longer',square:'Wider jaw',rec:'classic',jaw:'jaw',
+     pluck:'remove',fill:'fill in',target:'target shape',face:'Proportions',
+     note:'Proportions are measured against the average face. The brow pairing is makeup convention, not measurement'},
+ ko:{natural:'내추럴',straight:'일자',arch:'아치',angled:'각진',thin:'가는',bold:'두꺼운',
+     oval:'표준',round:'둥근편',long:'긴편',square:'각진턱',rec:'정석',jaw:'턱폭',
+     pluck:'정리',fill:'채우기',target:'목표 형태',face:'얼굴 비율',
+     note:'비율은 평균 얼굴과의 차이. 눈썹과의 궁합은 메이크업 통념이며 측정 결과가 아닙니다'},
+ zh:{natural:'自然',straight:'平直',arch:'拱形',angled:'利落',thin:'纤细',bold:'浓厚',
+     oval:'标准',round:'偏圆',long:'偏长',square:'方下颌',rec:'经典',jaw:'下颌宽',
+     pluck:'修掉',fill:'补画',target:'目标形状',face:'面部比例',
+     note:'比例为与平均脸的差异。眉形搭配属于化妆惯例，并非测量结论'},
+ es:{natural:'Natural',straight:'Recta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Gruesa',
+     oval:'Media',round:'Más redonda',long:'Más larga',square:'Mandíbula ancha',rec:'clásica',jaw:'mandíbula',
+     pluck:'quitar',fill:'rellenar',target:'forma objetivo',face:'Proporciones',
+     note:'Las proporciones se miden frente al rostro medio. La combinación con la ceja es convención de maquillaje, no medición'},
+ pt:{natural:'Natural',straight:'Reta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Grossa',
+     oval:'Média',round:'Mais redonda',long:'Mais longa',square:'Mandíbula larga',rec:'clássica',jaw:'mandíbula',
+     pluck:'remover',fill:'preencher',target:'forma alvo',face:'Proporções',
+     note:'As proporções são medidas contra o rosto médio. A combinação com a sobrancelha é convenção de maquiagem, não medição'},
+ id:{natural:'Natural',straight:'Lurus',arch:'Melengkung',angled:'Tegas',thin:'Tipis',bold:'Tebal',
+     oval:'Rata-rata',round:'Lebih bulat',long:'Lebih panjang',square:'Rahang lebar',rec:'klasik',jaw:'rahang',
+     pluck:'cabut',fill:'isi',target:'bentuk target',face:'Proporsi',
+     note:'Proporsi diukur terhadap wajah rata-rata. Pasangan alisnya adalah konvensi rias, bukan hasil pengukuran'}};
 const nm=k=>(NAMES[L]&&NAMES[L][k])||NAMES.en[k]||k;
 const LNAME={ja:'日本語',en:'English',ko:'한국어',zh:'中文',es:'Español',pt:'Português',id:'Indonesia'};
 function detect(){const l=((navigator.languages&&navigator.languages[0])||navigator.language||'en').toLowerCase();
@@ -163,13 +186,14 @@ let L=LS.get('browlang')||detect();
 if(!Object.prototype.hasOwnProperty.call(T,L)) L='en';
 const t=k=>T[L][k];
 
-const S={guide:false,brow:true,over:true,freeze:false,flip:true,frozen:null,shape:0,rec:null};
+const S={guide:false,over:true,freeze:false,flip:true,frozen:null,shape:0,rec:null};
 const $=id=>document.getElementById(id);
 const FZ=$('freeze');
 function applyLang(){const d=T[L];
   $('bGuide').textContent=d.guide; $('bOver').textContent=d.over;
   $('bFlip').textContent=d.flip; FZ.textContent=S.freeze?d.frozen:d.freeze;
-  $('lg1').textContent=nm('target'); $('lg2').textContent=nm('pluck'); $('lg3').textContent=nm('fill');
+  $('lg1').textContent=nm('target'); $('lg0').textContent=d.lb;
+  $('lg2').textContent=nm('pluck'); $('lg3').textContent=nm('fill');
   buildStrip();
   $('priv').textContent=d.priv; document.documentElement.lang=L;
   if(!MSG.classList.contains('hide')&&!MSG.dataset.err)
@@ -207,8 +231,6 @@ const ALAR_R=98,  ALAR_L=327;    // outer base of the nose wing (NOT 129/358 = n
 const EYE_R_OUT=33, EYE_L_OUT=263;
 const IRIS_R=[468,469,470,471,472], IRIS_L=[473,474,475,476,477];
 const NOSE_TIP=1, BROW_TOP=10, CHIN=152, LIP=13;
-const FACE_OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,
- 152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
 
 /* Brow shapes, described the way a brow artist would: where the arch sits along
    the brow, how high it rises, how sharp it is, and how thick it is at the head,
@@ -221,7 +243,7 @@ const SHAPES=[
  {id:'thin',    p:0.65, rise:5.0, ang:0.20, th:[3.6,3.0,2.0], tail:1.00},
  {id:'bold',    p:0.80, rise:0.8, ang:0.05, th:[7.5,7.0,5.0], tail:0.94}
 ];
-const FACE2SHAPE={oval:'natural', round:'angled', long:'straight', square:'arch', heart:'thin'};
+const FACE2SHAPE={oval:'natural', round:'angled', long:'straight', square:'arch'};
 const IRIS_MM=11.7;   // horizontal visible iris diameter, near-constant in adults
 
 let W=0,H=0,sm=null;             // sm = smoothed landmarks
@@ -340,46 +362,26 @@ function fitApex(pts,F){
   return {s:sv, h:hv, rise:hv-chord};
 }
 
-/* Width of the face outline at a given height on the face plane. Interpolating
-   the outline ring avoids depending on what any single landmark "means". */
-function widthAt(oval,hh){
-  let l=null,r=null;
-  const scan=(side)=>{ let best=null;
-    for(let i=0;i<oval.length;i++){
-      const a=oval[i], b=oval[(i+1)%oval.length];
-      if(a.side!==side||b.side!==side) continue;
-      if((a.h-hh)*(b.h-hh)>0) continue;                 // segment does not straddle hh
-      const k=(hh-a.h)/((b.h-a.h)||1e-9);
-      const sv=a.s+(b.s-a.s)*k;
-      if(best===null||Math.abs(sv)>Math.abs(best)) best=sv;
-    }
-    return best;};
-  l=scan(1); r=scan(-1);
-  return (l===null||r===null)?null:Math.abs(l-r);
-}
+/* Measured on MediaPipe's own canonical face (the average the model regresses
+   to): cheekbone 137mm, gonion 106mm, length 158mm -> lr 1.153, jc 0.775. Those
+   are the centre of the scale, and the class boundaries sit +-0.8 SD away using
+   published anthropometric variation (about 6.4% for a ratio of two measures).
+   So a label says how this face differs from the average, which is all a face
+   "shape" ever meant.                                                          */
+const CANON={lr:1.1525, jc:0.7751}, RSD=0.064, KSD=0.8;
+const CHEEK=[234,454], GONION=[172,397];
 
 function faceMetrics(lm,F,mmPerPx){
-  const oval=FACE_OVAL.map(i=>{const q=P(lm,i);
-    return {s:F.s(q), h:F.h(q), side:F.s(q)>=0?1:-1};});
-  const hTop=F.h(P(lm,BROW_TOP)), hBot=F.h(P(lm,CHIN));
-  const hBrow=(F.h(P(lm,BROW_R_UP[2]))+F.h(P(lm,BROW_L_UP[2])))/2;
-  const hEye=(F.h(P(lm,EYE_R_OUT))+F.h(P(lm,EYE_L_OUT)))/2;
-  const hLip=F.h(P(lm,LIP));
-  const fore=widthAt(oval,hBrow+(hTop-hBrow)*0.35);
-  const cheek=widthAt(oval,hEye);
-  const jaw=widthAt(oval,hLip);
-  if(fore===null||cheek===null||jaw===null||cheek<=0) return null;
-  const len=hTop-hBot;
-  const lr=len/cheek, fj=fore/jaw, jc=jaw/cheek;
-  // Thresholds separate the classes on a synthetic head; they still want tuning
-  // against real faces before anyone should lean on the label.
+  const w=(pair)=>Math.abs(F.s(P(lm,pair[0]))-F.s(P(lm,pair[1])));
+  const cheek=w(CHEEK), jaw=w(GONION);
+  if(!(cheek>0)) return null;
+  const faceLen=F.h(P(lm,BROW_TOP))-F.h(P(lm,CHIN));
+  const lr=faceLen/cheek, jc=jaw/cheek;
   let shape='oval';
-  if(lr>1.50) shape='long';
-  else if(fj>1.22) shape='heart';
-  else if(lr<1.25) shape='round';
-  else if(jc>0.755) shape='square';
-  return {lenMm:len*mmPerPx, foreMm:fore*mmPerPx, cheekMm:cheek*mmPerPx,
-          jawMm:jaw*mmPerPx, lr, fj, jc, shape};
+  if(lr>CANON.lr*(1+KSD*RSD))      shape='long';
+  else if(lr<CANON.lr*(1-KSD*RSD)) shape='round';
+  else if(jc>CANON.jc*(1+KSD*RSD)) shape='square';
+  return {lenMm:faceLen*mmPerPx, cheekMm:cheek*mmPerPx, jawMm:jaw*mmPerPx, lr, jc, shape};
 }
 
 /* A shape template, fitted to this face: it starts on the brow-head guide at the
@@ -396,17 +398,31 @@ function template(sd,F,mmPerPx,sp){
   if(sH===null||sT0===null) return null;
   const sT=sH+(sT0-sH)*sp.tail;
   const px=mm=>mm/mmPerPx;
+  const taperAt=Math.max(0.80, sp.p+0.05);     // th[2] is reached here, then it tapers to a point
   const top=[],bot=[];
-  for(let i=0;i<=32;i++){
-    const u=i/32, sv=sH+(sT-sH)*u;
+  for(let i=0;i<=40;i++){
+    const u=i/40, sv=sH+(sT-sH)*u;
     const hv=hH+px(sp.rise)*bump(u,sp.p,sp.ang);
     let th = u<=sp.p ? sp.th[0]+(sp.th[1]-sp.th[0])*(u/(sp.p||1))
-                     : sp.th[1]+(sp.th[2]-sp.th[1])*((u-sp.p)/((1-sp.p)||1));
-    // a real brow comes to a point at the tail and softens at the head
-    if(u>0.80){ const k=(u-0.80)/0.20; th*= 1-0.88*k*k; }
-    if(u<0.07){ const k=1-u/0.07;      th*= 1-0.30*k*k; }
+           : u<=taperAt ? sp.th[1]+(sp.th[2]-sp.th[1])*((u-sp.p)/((taperAt-sp.p)||1))
+           : sp.th[2];
+    if(u>taperAt){ const k=(u-taperAt)/((1-taperAt)||1); th*=1-0.88*k*k; }
     top.push({s:sv,h:hv}); bot.push({s:sv,h:hv-px(th)});
   }
+  /* Anchoring the top edge at the brow head and then ADDING the arch puts the whole
+     template above the real brow: on the average face that is a 3.9mm offset, and
+     every marker lights up at once. Slide it to the best vertical fit instead, so
+     what the markers show is the difference in SHAPE. */
+  let acc=0,n=0;
+  for(const q of sd.up){
+    const sv=F.s(q), k=(sv-sH)/((sT-sH)||1);
+    if(k<0||k>1) continue;
+    const idx=Math.min(39,Math.max(0,Math.floor(k*40)));
+    const a=top[idx], b=top[idx+1];
+    const hT=a.h+(b.h-a.h)*(k*40-idx);
+    acc+=F.h(q)-hT; n++;
+  }
+  if(n){ const d=acc/n; for(let i=0;i<top.length;i++){ top[i].h+=d; bot[i].h+=d; } }
   return {top,bot,sH,sT,hH};
 }
 
@@ -438,18 +454,19 @@ function analyse(lm,sp){
     // The arch is the vertex of a quadratic through the five upper points, not the
     // highest of them: on a flat brow the argmax jumps between points and the reading
     // swings by centimetres.
-    const V=fitApex(sd.up,F);               // the gate is applied outside: see archGate()
-    sd.archRise = V ? V.rise*mmPerPx : 0;
-    sd.apexS=V?V.s:null; sd.apexH=V?V.h:null;
-    const sArch = V ? sAtHeight(sd.alar,sd.peakDir,V.h,F) : null;
-    sd.apexOff = (V&&sArch!==null) ? (V.s-sArch)*sd.sign : null;  // + = arch sits outside its guide
+    const AP=fitApex(sd.up,F);               // the gate is applied outside: see archGate()
+    sd.archRise = AP ? AP.rise*mmPerPx : 0;
+    sd.apexS=AP?AP.s:null; sd.apexH=AP?AP.h:null;
+    const sArch = AP ? sAtHeight(sd.alar,sd.peakDir,AP.h,F) : null;
+    sd.apexOff = (AP&&sArch!==null) ? (AP.s-sArch)*sd.sign : null;  // + = arch sits outside its guide
   }
 
   // Yaw is exact and needs no calibration. Pitch deliberately has no guard: the
   // face-plane geometry is already exact under pitch, and any pitch measure here
   // would be an uncalibrated per-face offset that a moving baseline simply absorbs.
   for(const sd of sides){
-    sd.nOff = sd.up.reduce((a,q)=>a+dot(sub(q,F.O),F.n),0)/sd.up.length;
+    // one average depth would swing the drawing sideways by ~4mm at the yaw we allow
+    sd.depth = sd.up.map(q=>({s:F.s(q), n:dot(sub(q,F.O),F.n)})).sort((a,b)=>a.s-b.s);
     sd.tpl  = template(sd,F,mmPerPx,sp);
   }
   let metrics=null; try{ metrics=faceMetrics(lm,F,mmPerPx); }catch(e){}
@@ -470,7 +487,13 @@ function drawGuides(A){
 function drawTemplate(A){
   for(const sd of A.sides){
     if(!sd.tpl) continue;
-    const pt=(q)=>A.F.to3(q.s,q.h,sd.nOff);
+    const dp=sd.depth;
+    const nAt=sv=>{ if(!dp||!dp.length) return 0;
+      if(sv<=dp[0].s) return dp[0].n;
+      for(let i=0;i<dp.length-1;i++) if(sv<=dp[i+1].s)
+        return dp[i].n+(dp[i+1].n-dp[i].n)*((sv-dp[i].s)/((dp[i+1].s-dp[i].s)||1));
+      return dp[dp.length-1].n; };
+    const pt=(q)=>A.F.to3(q.s,q.h,nAt(q.s));
     const ring=sd.tpl.top.map(pt).concat(sd.tpl.bot.slice().reverse().map(pt));
     X.save();
     X.beginPath(); X.moveTo(ring[0].x,ring[0].y);
@@ -481,11 +504,12 @@ function drawTemplate(A){
     X.restore();
   }}
 
-/* Compare the tracked brow outline with the chosen template: above the template
-   means hair to take off, below it means a gap to fill in. */
+/* Only the upper edge is judged. The lower landmark row is a fixed row of the
+   mesh rather than the underside of the hair, so comparing it to a thickness in
+   millimetres would be comparing the template against a constant. */
 function drawDiff(A){
   const F=A.F, tol=1.5/A.mmPerPx;
-  const at=(arr,sv)=>{                      // template edge height at this lateral position
+  const at=(arr,sv)=>{
     for(let i=0;i<arr.length-1;i++){
       const a=arr[i], b=arr[i+1];
       if((a.s-sv)*(b.s-sv)<=0 && a.s!==b.s) return a.h+(b.h-a.h)*((sv-a.s)/(b.s-a.s));
@@ -495,13 +519,8 @@ function drawDiff(A){
     const mark=(q,col)=>{X.save();X.fillStyle=col;X.beginPath();X.arc(q.x,q.y,5,0,7);X.fill();X.restore();};
     for(const q of sd.up){
       const hT=at(sd.tpl.top,F.s(q)); if(hT===null) continue;
-      if(F.h(q)>hT+tol) mark(q,'rgba(255,194,77,.9)');        // above the target: pluck
-      else if(F.h(q)<hT-tol) mark(q,'rgba(110,170,255,.9)');  // below: fill in
-    }
-    for(const q of sd.lo){
-      const hB=at(sd.tpl.bot,F.s(q)); if(hB===null) continue;
-      if(F.h(q)<hB-tol) mark(q,'rgba(255,194,77,.9)');
-      else if(F.h(q)>hB+tol) mark(q,'rgba(110,170,255,.9)');
+      if(F.h(q)>hT+tol) mark(q,'rgba(255,194,77,.9)');        // sits above the shape: take it off
+      else if(F.h(q)<hT-tol) mark(q,'rgba(110,170,255,.9)');  // short of the shape: draw it in
     }
   }}
 
@@ -523,21 +542,21 @@ function archGate(A){
     if(!GATE[k]){ sd.apexH=null; sd.apexS=null; sd.apexOff=null; }
   });}
 const LIVE={t:0};
-/* One frame's classification is noisy, so the suggestion is a rolling vote.
-   It is a convention from makeup practice, not a measurement, and says so. */
-const VOTE={n:0,tally:{},cur:null};
+/* The classification is stable frame to frame, so this only debounces the label
+   and keeps the measured millimetres on screen beside it. */
 function vote(m){
   if(!m) return;
-  VOTE.tally[m.shape]=(VOTE.tally[m.shape]||0)+1; VOTE.n++;
-  if(VOTE.n%20) return;
-  let best=null,bv=-1;
-  for(const k in VOTE.tally) if(VOTE.tally[k]>bv){bv=VOTE.tally[k];best=k;}
-  if(VOTE.n>400){ for(const k in VOTE.tally) VOTE.tally[k]*=0.5; VOTE.n=200; }
-  if(best===VOTE.cur) return;
-  VOTE.cur=best; S.rec=FACE2SHAPE[best]||null;
-  REC.innerHTML=`${nm('face')} <b>${nm(best)}</b> &nbsp;/&nbsp; ${nm('rec')} <b>${nm(S.rec)}</b>`
+  VOTE.n++;
+  if(m.shape===VOTE.last) VOTE.hold++; else {VOTE.last=m.shape; VOTE.hold=1;}
+  if(VOTE.n%15) return;
+  const dims=`${m.lenMm.toFixed(0)} &times; ${m.cheekMm.toFixed(0)}mm`
+    +` <span style="color:#5a5853">/ ${nm('jaw')} ${m.jawMm.toFixed(0)}mm</span>`;
+  if(VOTE.hold<30){ if(DIM.innerHTML!==dims) DIM.innerHTML=dims; return; }
+  const rec=FACE2SHAPE[m.shape]||null;
+  if(m.shape!==VOTE.cur){ VOTE.cur=m.shape; S.rec=rec; buildStrip(); }
+  const html=`${dims}<br>${nm('face')} <b>${nm(m.shape)}</b> &nbsp;/&nbsp; ${nm('rec')} <b>${nm(rec)}</b>`
     +`<br><span style="font-size:9px;color:#5a5853">${nm('note')}</span>`;
-  buildStrip();
+  if(REC.innerHTML!==html) REC.innerHTML=html;
 }
 let lastSym='', lastOp=-1;
 function readout(A,stale){
@@ -547,8 +566,6 @@ function readout(A,stale){
     const col=r<1.0?'var(--ok)':r<2.2?'var(--warn)':'var(--accent)';
     return `<b><span style="color:${col}">${r.toFixed(1)}</span></b>`;};
   const R=A.sides[0], Lh=A.sides[1];
-  const off=sd=>(sd.apexOff===null||!isFinite(sd.apexOff))?'--'
-    :(sd.apexOff>0?'+':'')+(sd.apexOff*A.mmPerPx).toFixed(1);
   const html=`${t('gap')} <span style="color:var(--dim)">${t('unit')}</span>`+
     (S.freeze?` <span style="color:var(--ok)">*</span>`:'')+`<br>`+
     `${t('head')} ${gap(F.h(R.ptHead),F.h(Lh.ptHead))}<br>`+
