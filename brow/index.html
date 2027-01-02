@@ -56,9 +56,10 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
   .dot{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle;margin:0 4px 1px 0}
   #strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
   #strip::-webkit-scrollbar{display:none}
-  #strip button{flex:0 0 auto;padding:9px 13px;font-size:12px;border-radius:999px;position:relative}
-  #strip button .star{color:var(--warn);margin-left:4px;font-size:10px}
-  #strip button.on .star{color:#0d0d0f}
+  #strip button{flex:0 0 auto;padding:7px 9px 5px;border-radius:12px;display:flex;
+    flex-direction:column;align-items:center;gap:1px;line-height:1}
+  #strip button svg{display:block}
+  #strip .cap{font-size:9.5px;letter-spacing:.02em;opacity:.85}
   #rec{font-size:11px;color:var(--dim);text-align:center;padding:0 0 9px;line-height:1.6}
   #dim{font-size:11px;color:var(--fg);text-align:center;padding:0 0 3px;font-variant-numeric:tabular-nums}
   #rec b{color:var(--fg);font-weight:600}
@@ -86,9 +87,8 @@ addEventListener('unhandledrejection',function(e){window.__boom((e.reason&&e.rea
     <button id="bFlip"></button>
   </div>
   <div class="legend">
-    <span class="dot" style="background:#ff5b3a"></span><span id="lg1"></span>
-    <span class="dot" style="background:#4ec9a0"></span><span id="lg0"></span>
-    <span class="dot" style="background:#ffc24d"></span><span id="lg2"></span>
+    <span class="dot" style="background:#3a2a20;outline:1px solid #9a9089"></span><span id="lg1"></span>
+    <span class="dot" style="background:#ffba3c"></span><span id="lg2"></span>
     <span class="dot" style="background:#6eaaff"></span><span id="lg3"></span>
   </div>
   <div class="priv" id="priv"></div>
@@ -108,7 +108,7 @@ const T={
   fail:'起動できませんでした',fhint:'ブラウザのタブで直接開くと<br>カメラが使えることがあります',
   tilt:'顔を上下に向けすぎ',turn:'正面を向いてください',far:'もう少し近づいてください',
   priv:'映像は端末内だけで処理され、どこにも送信されません'},
- en:{guide:'Golden ratio',brow:'Brow line',over:'Difference',freeze:'Freeze guides',frozen:'Guides frozen',flip:'Mirror',
+ en:{guide:'Ratio',brow:'Brow line',over:'Difference',freeze:'Freeze',frozen:'Frozen',flip:'Mirror',
   lg:'Golden-ratio guides',lb:'Your brows',lo:'Head inside / tail outside',arch:'Arch',stale:'Video stopped',gap:'Height gap',unit:'mm',head:'Inner',peak:'Arch',tail:'Tail',
   perm:'Please allow camera access',hint:'If no prompt appears,<br>open this page directly in a browser tab',
   fail:'Could not start',fhint:'Opening this page directly in a browser tab<br>often fixes camera access',
@@ -126,19 +126,19 @@ const T={
   fail:'无法启动',fhint:'在浏览器标签页中直接打开<br>通常可以解决',
   tilt:'抬头或低头过多',turn:'请正对镜头',far:'请靠近一些',
   priv:'全部在本机处理，不会上传任何影像'},
- es:{guide:'Proporción',brow:'Línea de ceja',over:'Desvío',freeze:'Fijar guías',frozen:'Guías fijadas',flip:'Espejo',
+ es:{guide:'Ratio',brow:'Línea de ceja',over:'Desvío',freeze:'Fijar',frozen:'Fijado',flip:'Espejo',
   lg:'Guías de proporción áurea',lb:'Tus cejas',lo:'Inicio por dentro / cola por fuera',arch:'Arco',stale:'El vídeo se detuvo',gap:'Diferencia de altura',unit:'mm',head:'Inicio',peak:'Arco',tail:'Cola',
   perm:'Permite el acceso a la cámara',hint:'Si no aparece el permiso,<br>abre esta página en una pestaña del navegador',
   fail:'No se pudo iniciar',fhint:'Abrirla directamente en el navegador<br>suele resolver el acceso',
   tilt:'Inclinación vertical excesiva',turn:'Mira de frente a la cámara',far:'Acércate un poco',
   priv:'Todo se procesa en tu dispositivo. No se envía ninguna imagen.'},
- pt:{guide:'Proporção',brow:'Linha da sobrancelha',over:'Desvio',freeze:'Fixar guias',frozen:'Guias fixadas',flip:'Espelhar',
+ pt:{guide:'Ratio',brow:'Linha da sobrancelha',over:'Desvio',freeze:'Fixar',frozen:'Fixado',flip:'Espelhar',
   lg:'Guias de proporção áurea',lb:'Suas sobrancelhas',lo:'Início por dentro / cauda por fora',arch:'Arco',stale:'O vídeo parou',gap:'Diferença de altura',unit:'mm',head:'Início',peak:'Arco',tail:'Cauda',
   perm:'Permita o acesso à câmera',hint:'Se o pedido não aparecer,<br>abra esta página em uma aba do navegador',
   fail:'Não foi possível iniciar',fhint:'Abrir direto no navegador<br>costuma resolver',
   tilt:'Inclinação vertical excessiva',turn:'Olhe de frente para a câmera',far:'Chegue um pouco mais perto',
   priv:'Tudo roda no seu aparelho. Nenhuma imagem é enviada.'},
- id:{guide:'Rasio emas',brow:'Garis alis',over:'Selisih',freeze:'Kunci panduan',frozen:'Terkunci',flip:'Cermin',
+ id:{guide:'Rasio',brow:'Garis alis',over:'Selisih',freeze:'Kunci',frozen:'Terkunci',flip:'Cermin',
   lg:'Panduan rasio emas',lb:'Alis kamu',lo:'Pangkal ke dalam / ujung ke luar',arch:'Puncak',stale:'Video berhenti',gap:'Selisih tinggi',unit:'mm',head:'Pangkal',peak:'Puncak',tail:'Ujung',
   perm:'Izinkan akses kamera',hint:'Jika izin tidak muncul,<br>buka halaman ini langsung di tab browser',
   fail:'Gagal memulai',fhint:'Membuka langsung di browser<br>biasanya mengatasi masalah',
@@ -148,27 +148,27 @@ const T={
 const NAMES={
  ja:{natural:'ナチュラル',straight:'平行',arch:'アーチ',angled:'キリッと',thin:'細め',bold:'太め',
      oval:'標準',round:'丸み',long:'面長',square:'エラ張り',rec:'定番',jaw:'顎幅',
-     pluck:'抜く',fill:'描き足すと',target:'削る目標',face:'顔の比率',
+     pluck:'抜く',fill:'描き足すと',target:'仕上がり',face:'顔の比率',
      note:'顔の比率は平均顔との差。眉形との相性はメイクの定説で、測定結果ではありません'},
  en:{natural:'Natural',straight:'Straight',arch:'Arched',angled:'Angled',thin:'Thin',bold:'Bold',
      oval:'Average',round:'Rounder',long:'Longer',square:'Wider jaw',rec:'classic',jaw:'jaw',
-     pluck:'remove',fill:'if drawn in',target:'target',face:'Proportions',
+     pluck:'remove',fill:'if drawn in',target:'result',face:'Proportions',
      note:'Proportions are measured against the average face. The brow pairing is makeup convention, not measurement'},
  ko:{natural:'내추럴',straight:'일자',arch:'아치',angled:'각진',thin:'가는',bold:'두꺼운',
      oval:'표준',round:'둥근편',long:'긴편',square:'각진턱',rec:'정석',jaw:'턱폭',
-     pluck:'정리',fill:'그려 넣으면',target:'목표',face:'얼굴 비율',
+     pluck:'정리',fill:'그려 넣으면',target:'완성',face:'얼굴 비율',
      note:'비율은 평균 얼굴과의 차이. 눈썹과의 궁합은 메이크업 통념이며 측정 결과가 아닙니다'},
  zh:{natural:'自然',straight:'平直',arch:'拱形',angled:'利落',thin:'纤细',bold:'浓厚',
      oval:'标准',round:'偏圆',long:'偏长',square:'方下颌',rec:'经典',jaw:'下颌宽',
-     pluck:'修掉',fill:'若补画',target:'目标',face:'面部比例',
+     pluck:'修掉',fill:'若补画',target:'完成形',face:'面部比例',
      note:'比例为与平均脸的差异。眉形搭配属于化妆惯例，并非测量结论'},
  es:{natural:'Natural',straight:'Recta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Gruesa',
      oval:'Media',round:'Más redonda',long:'Más larga',square:'Mandíbula ancha',rec:'clásica',jaw:'mandíbula',
-     pluck:'quitar',fill:'si se dibuja',target:'objetivo',face:'Proporciones',
+     pluck:'quitar',fill:'si se dibuja',target:'resultado',face:'Proporciones',
      note:'Las proporciones se miden frente al rostro medio. La combinación con la ceja es convención de maquillaje, no medición'},
  pt:{natural:'Natural',straight:'Reta',arch:'Arqueada',angled:'Angulosa',thin:'Fina',bold:'Grossa',
      oval:'Média',round:'Mais redonda',long:'Mais longa',square:'Mandíbula larga',rec:'clássica',jaw:'mandíbula',
-     pluck:'remover',fill:'se desenhar',target:'alvo',face:'Proporções',
+     pluck:'remover',fill:'se desenhar',target:'resultado',face:'Proporções',
      note:'As proporções são medidas contra o rosto médio. A combinação com a sobrancelha é convenção de maquiagem, não medição'},
  id:{natural:'Natural',straight:'Lurus',arch:'Melengkung',angled:'Tegas',thin:'Tipis',bold:'Tebal',
      oval:'Rata-rata',round:'Lebih bulat',long:'Lebih panjang',square:'Rahang lebar',rec:'klasik',jaw:'rahang',
@@ -192,7 +192,7 @@ const FZ=$('freeze');
 function applyLang(){const d=T[L];
   $('bGuide').textContent=d.guide; $('bOver').textContent=d.over;
   $('bFlip').textContent=d.flip; FZ.textContent=S.freeze?d.frozen:d.freeze;
-  $('lg1').textContent=nm('target'); $('lg0').textContent=d.lb;
+  $('lg1').textContent=nm('target');
   $('lg2').textContent=nm('pluck'); $('lg3').textContent=nm('fill');
   buildStrip();
   $('priv').textContent=d.priv; document.documentElement.lang=L;
@@ -204,12 +204,34 @@ SEL.onchange=()=>{L=SEL.value;LS.set('browlang',L);applyLang();};
 const bind=(id,key)=>{const b=$(id);b.onclick=()=>{S[key]=!S[key];b.classList.toggle('on',S[key]);};};
 bind('bGuide','guide');bind('bOver','over');
 const STRIP=$('strip');
+/* Each shape gets a picture of itself, so the row reads as brows, not words. */
+function shapeIcon(sp,on){
+  const W=62,H=26,PAD=3, N=28;
+  const bump2=(u,p,a)=>{const tt=u<=p?(p?u/p:0):(p<1?(1-u)/(1-p):0);
+    return (tt*tt*(3-2*tt))*(1-a)+Math.pow(tt,0.85)*a;};
+  const maxRise=6.2, maxTh=7.6;
+  const top=[],bot=[];
+  const taperAt=Math.max(0.80,sp.p+0.05);
+  for(let i=0;i<=N;i++){
+    const u=i/N, x=PAD+(W-2*PAD)*u;
+    const y=H-PAD-4-(H-2*PAD-8)*(sp.rise/maxRise)*bump2(u,sp.p,sp.ang);
+    let th=u<=sp.p?sp.th[0]+(sp.th[1]-sp.th[0])*(u/(sp.p||1))
+          :u<=taperAt?sp.th[1]+(sp.th[2]-sp.th[1])*((u-sp.p)/((taperAt-sp.p)||1)):sp.th[2];
+    if(u>taperAt){const k=(u-taperAt)/((1-taperAt)||1); th*=1-0.88*k*k;}
+    top.push([x,y]); bot.push([x,y+ (H-2*PAD-8)*0.52*(th/maxTh)]);
+  }
+  const d='M'+top.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')
+         +'L'+bot.reverse().map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+'Z';
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`
+    +`<path d="${d}" fill="${on?'#0d0d0f':'#e8e4dc'}"/></svg>`;
+}
 function buildStrip(){
   STRIP.innerHTML='';
   SHAPES.forEach((sp,i)=>{
     const b=document.createElement('button');
     b.className=i===S.shape?'on':'';
-    b.innerHTML=nm(sp.id)+(S.rec===sp.id?'<span class="star">&#9733;</span>':'');
+    b.innerHTML=shapeIcon(sp,i===S.shape)
+      +`<span class="cap">${nm(sp.id)}${S.rec===sp.id?' &#9733;':''}</span>`;
     b.setAttribute('aria-pressed',i===S.shape);
     b.onclick=()=>{S.shape=i;buildStrip();};
     STRIP.appendChild(b);
@@ -484,7 +506,7 @@ function analyse(lm,sp){
 
   const rt3=sub(P(lm,EYE_L_OUT),P(lm,EYE_R_OUT));
   const yaw=Math.asin(clamp(rt3.z/len(rt3),-1,1))*DEG;
-  const small=irisPx < H*0.045;          // below this the readout is noise
+  const small=irisPx < 16;               // below ~16px the millimetres are noise
   return {F,sides,mmPerPx,irisPx,topH,yaw,small,metrics,shape:sp};
 }
 
@@ -495,50 +517,58 @@ function drawGuides(A){
     if(sd.tail) line(sd.tail,'rgba(255,91,58,.95)',2);
   }}
 
+/* Draw the result, not a diagram: a soft dark brow where the brow would end up,
+   and a warm band over the hair that has to come off to get there. */
+function sidePts(sd,A){
+  const dp=sd.depth;
+  const nAt=sv=>{ if(!dp||!dp.length) return 0;
+    if(sv<=dp[0].s) return dp[0].n;
+    for(let i=0;i<dp.length-1;i++) if(sv<=dp[i+1].s)
+      return dp[i].n+(dp[i+1].n-dp[i].n)*((sv-dp[i].s)/((dp[i+1].s-dp[i].s)||1));
+    return dp[dp.length-1].n; };
+  return q=>A.F.to3(q.s,q.h,nAt(q.s));
+}
+function fillRing(ring,style,blur){
+  X.save();
+  if(blur && 'filter' in X) X.filter='blur('+blur+'px)';
+  X.beginPath(); X.moveTo(ring[0].x,ring[0].y);
+  for(let i=1;i<ring.length;i++) X.lineTo(ring[i].x,ring[i].y);
+  X.closePath(); X.fillStyle=style; X.fill(); X.restore();
+}
 function drawTemplate(A){
   for(const sd of A.sides){
     if(!sd.tpl) continue;
-    const dp=sd.depth;
-    const nAt=sv=>{ if(!dp||!dp.length) return 0;
-      if(sv<=dp[0].s) return dp[0].n;
-      for(let i=0;i<dp.length-1;i++) if(sv<=dp[i+1].s)
-        return dp[i].n+(dp[i+1].n-dp[i].n)*((sv-dp[i].s)/((dp[i+1].s-dp[i].s)||1));
-      return dp[dp.length-1].n; };
-    const pt=q=>A.F.to3(q.s,q.h,nAt(q.s));
+    const pt=sidePts(sd,A);
+    const soft=Math.max(1.2, A.irisPx*0.03);
     const ring=sd.tpl.top.map(pt).concat(sd.tpl.bot.slice().reverse().map(pt));
-    X.save();
-    X.beginPath(); X.moveTo(ring[0].x,ring[0].y);
-    for(let i=1;i<ring.length;i++) X.lineTo(ring[i].x,ring[i].y);
-    X.closePath();
-    X.fillStyle='rgba(255,91,58,.18)'; X.fill();
-    X.strokeStyle='rgba(255,91,58,.95)'; X.lineWidth=1.8; X.lineJoin='round'; X.stroke();
-    if(sd.tpl.anyFill){                       // only where the shape wants more than you have
+    fillRing(ring,'rgba(30,20,14,.92)', soft);      // the body of the brow
+    fillRing(ring,'rgba(22,14,9,.75)', soft*0.4);   // a denser core, so it reads at a glance
+    if(sd.tpl.anyFill){
       const id=sd.tpl.ideal.map(pt);
-      X.setLineDash([5,4]); X.strokeStyle='rgba(110,170,255,.75)'; X.lineWidth=1.4;
+      X.save(); X.setLineDash([5,4]); X.strokeStyle='rgba(120,175,255,.8)'; X.lineWidth=1.4;
       X.beginPath(); X.moveTo(id[0].x,id[0].y);
       for(let i=1;i<id.length;i++) X.lineTo(id[i].x,id[i].y);
-      X.stroke();
+      X.stroke(); X.restore();
     }
-    X.restore();
   }}
 
-/* Markers sit on hair that is above the target: the part to take off. Nothing
-   ever asks for hair to appear, because the target is capped by what is there. */
+/* The hair above the target, as a filled band. A band says "this much comes
+   off"; five dots never did. */
 function drawDiff(A){
-  const F=A.F, tol=1.2/A.mmPerPx;
+  const F=A.F, tol=0.8/A.mmPerPx;
   for(const sd of A.sides){
     if(!sd.tpl) continue;
-    for(const q of sd.up){
-      const hT=shAt(sd.tpl.top,F.s(q));
-      if(hT===null||!isFinite(hT)) continue;
-      if(F.h(q)>hT+tol){
-        X.save();X.fillStyle='rgba(255,194,77,.9)';X.beginPath();X.arc(q.x,q.y,5,0,7);X.fill();X.restore();
-      }}}}
-
-function drawBrow(A){
-  for(const sd of A.sides){
-    line(sd.up,'rgba(78,201,160,.95)',2.5);
-    line(sd.lo,'rgba(78,201,160,.4)',1.5);
+    const pt=sidePts(sd,A);
+    let run=[];
+    const flush=()=>{ if(run.length>1){
+        const ring=run.map(r=>pt({s:r.s,h:r.cur})).concat(run.slice().reverse().map(r=>pt({s:r.s,h:r.tgt})));
+        fillRing(ring,'rgba(255,186,60,.42)',Math.max(1,A.irisPx*0.03));
+      } run=[]; };
+    for(const q of sd.tpl.top){
+      const cur=polyAt(sd.up,F,q.s);
+      if(isFinite(cur) && cur>q.h+tol) run.push({s:q.s,cur,tgt:q.h}); else flush();
+    }
+    flush();
   }}
 
 const GATE={R:false,L:false};
@@ -553,6 +583,7 @@ function archGate(A){
     if(!GATE[k]){ sd.apexH=null; sd.apexS=null; sd.apexOff=null; }
   });}
 const LIVE={t:0};
+const VOTE={n:0,cur:null,last:null,hold:0};
 /* The classification is stable frame to frame, so this only debounces the label
    and keeps the measured millimetres on screen beside it. */
 function vote(m){
@@ -563,9 +594,10 @@ function vote(m){
   const dims=`${m.lenMm.toFixed(0)} &times; ${m.cheekMm.toFixed(0)}mm`
     +` <span style="color:#5a5853">/ ${nm('jaw')} ${m.jawMm.toFixed(0)}mm</span>`;
   if(VOTE.hold<30){ if(DIM.innerHTML!==dims) DIM.innerHTML=dims; return; }
+  if(DIM.innerHTML!==dims) DIM.innerHTML=dims;
   const rec=FACE2SHAPE[m.shape]||null;
   if(m.shape!==VOTE.cur){ VOTE.cur=m.shape; S.rec=rec; buildStrip(); }
-  const html=`${dims}<br>${nm('face')} <b>${nm(m.shape)}</b> &nbsp;/&nbsp; ${nm('rec')} <b>${nm(rec)}</b>`
+  const html=`${nm('face')} <b>${nm(m.shape)}</b> &nbsp;/&nbsp; ${nm('rec')} <b>${nm(rec)}</b>`
     +`<br><span style="font-size:9px;color:#5a5853">${nm('note')}</span>`;
   if(REC.innerHTML!==html) REC.innerHTML=html;
 }
@@ -581,19 +613,18 @@ function readout(A,stale){
     (S.freeze?` <span style="color:var(--ok)">*</span>`:'')+`<br>`+
     `${t('head')} ${gap(F.h(R.ptHead),F.h(Lh.ptHead))}<br>`+
     `${t('peak')} ${gap(R.apexH,Lh.apexH)}<br>`+
-    `${t('tail')} ${gap(F.h(R.ptTail),F.h(Lh.ptTail))}<br>`+
-    `<span style="color:var(--dim)">${t('arch')}</span> <b>${off(R)} / ${off(Lh)}</b>`;
+    `${t('tail')} ${gap(F.h(R.ptTail),F.h(Lh.ptTail))}`;
   if(html!==lastSym){SYM.innerHTML=html;lastSym=html;}
-  let w='';
+  let w='', numbersOnly=false;
   if(stale) w=t('stale');
-  else if(A.small) w=t('far');
   else if(Math.abs(A.yaw)>18) w=t('turn');
+  else if(A.small){ w=t('far'); numbersOnly=true; }   // the shape still works, the millimetres do not
   if(!window.__errChip){                       // never paint over a reported failure
     const show = S.freeze ? '' : w;            // a frozen pose says nothing about the live one
     POSE.textContent=show; POSE.style.display=show?'block':'none'; }
-  const trust=!w && !stale, op=trust?1:0.35;
+  const numbersOk=!w && !stale, op=numbersOk?1:0.35;
   if(op!==lastOp){SYM.style.opacity=op;lastOp=op;}
-  return trust;}
+  return numbersOnly ? true : numbersOk;}    // only a bad pose dims the overlay
 
 function render(raw){
   X.clearRect(0,0,W,H);
@@ -614,7 +645,6 @@ function render(raw){
       X.globalAlpha = trust?1:0.35;
       if(S.guide) drawGuides(A);
       drawTemplate(A);
-      drawBrow(A);
       if(S.over && trust) drawDiff(A);
       X.globalAlpha=1;
       if(trust) vote(A.metrics);
